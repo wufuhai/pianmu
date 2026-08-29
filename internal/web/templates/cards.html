@@ -3,16 +3,12 @@
 {{range .}}
   <a class="card" href="/item?id={{.ID}}">
     <div class="poster">
-      {{if .Poster}}
-      <img src="{{.Poster}}" alt="" loading="lazy" referrerpolicy="no-referrer">
-      {{else}}
-      <span class="ph">{{initial .Title}}</span>
-      {{end}}
+      <span class="ph"{{if .Poster}} data-poster="{{.Poster}}"{{end}}>{{initial .Title}}</span>
       {{if validRating .Rating}}<span class="badge rating">{{.Rating}}</span>{{end}}
       {{$q := quality .Path}}{{if $q}}<span class="badge q">{{$q}}</span>{{end}}
     </div>
     <div class="name">{{.Title}}</div>
-    <div class="sub">{{sourceLabel .Source}}{{if .Category}} · {{categoryLabel .Category}}{{end}}</div>
+    <div class="sub">{{sourceLabel .Source}}{{if .Year}} · {{.Year}}{{end}}{{if .Category}} · {{categoryLabel .Category}}{{end}}</div>
   </a>
 {{else}}
   <p class="meta">没有匹配</p>

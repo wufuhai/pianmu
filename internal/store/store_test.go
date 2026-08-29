@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,6 +59,16 @@ func TestSourceFromIndex(t *testing.T) {
 	}
 	if g := SourceFromIndex("index.movie.txt", "movie", "./电影/x"); g != "aliyun" {
 		t.Fatalf("got %q", g)
+	}
+}
+
+func TestPosterThumb(t *testing.T) {
+	got := PosterThumb("https://img9.doubanio.com/view/photo/l/public/p1.webp")
+	if !strings.Contains(got, "/photo/s_ratio_poster/") {
+		t.Fatalf("got %s", got)
+	}
+	if PosterThumb("") != "" || PosterThumb("not-a-url") != "" {
+		t.Fatal("expected empty")
 	}
 }
 

@@ -28,7 +28,7 @@
       </div>
       <div>
         <h1>{{.Item.Title}}</h1>
-        <p class="meta">{{sourceLabel .Item.Source}} · {{categoryLabel .Item.Category}}{{if quality .Item.Path}} · {{quality .Item.Path}}{{end}}{{if validRating .Item.Rating}} · {{.Item.Rating}} 分{{end}}</p>
+        <p class="meta">{{sourceLabel .Item.Source}} · {{categoryLabel .Item.Category}}{{if .Item.Year}} · {{.Item.Year}}{{end}}{{if quality .Item.Path}} · {{quality .Item.Path}}{{end}}{{if validRating .Item.Rating}} · {{.Item.Rating}} 分{{end}}</p>
         {{if .HasShare}}
         <p>
           <a class="go" href="{{.Share.URL}}" target="_blank" rel="noreferrer">打开分享</a>
@@ -43,7 +43,7 @@
             <button type="button" class="ghost" id="copyrel">复制</button>
           </dd>
         </dl>
-        <p class="hint">打开后进入该挂载目录，再按上面的路径找到这部片子。官方网页不能按路径跳转，社区索引也没有单部片子的文件 ID。</p>
+        <p class="hint">打开后进入该挂载目录，再按上面的路径找到这部片子。官方网页不能按路径跳转，社区索引也没有单部片子的文件 ID。115 分享没有子目录深链。</p>
         {{else}}
         <p class="hint">打开后就是这部片子所在的挂载目录。</p>
         {{end}}

@@ -1,0 +1,50 @@
+{{define "lazyPoster"}}
+<script>
+(function () {
+  var MAX = 4;
+  var q = [];
+  var n = 0;
+
+  function pump() {
+    while (n < MAX && q.length) {
+      (function (el) {
+        var url = el.getAttribute("data-poster");
+        el.removeAttribute("data-poster");
+        if (!url) return;
+        n++;
+        var img = document.createElement("img");
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.onload = function () {
+          if (el.parentNode) el.replaceWith(img);
+          n--;
+          pump();
+        };
+        img.onerror = function () {
+          n--;
+          pump();
+        };
+        img.src = url;
+      })(q.shift());
+    }
+  }
+
+  var nodes = document.querySelectorAll("[data-poster]");
+  if (!nodes.length) return;
+  if (!("IntersectionObserver" in window)) {
+    Array.prototype.forEach.call(nodes, function (el) { q.push(el); });
+    pump();
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (!entries[i].isIntersecting) continue;
+      io.unobserve(entries[i].target);
+      q.push(entries[i].target);
+    }
+    pump();
+  }, { rootMargin: "160px 0px" });
+  Array.prototype.forEach.call(nodes, function (el) { io.observe(el); });
+})();
+</script>
+{{end}}
