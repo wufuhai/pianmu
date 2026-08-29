@@ -1,0 +1,18 @@
+services:
+  pianmu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pianmu:runtime
+    container_name: pianmu
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      TZ: Asia/Shanghai
+      PIANMU_DATA: /data
+      PIANMU_ADDR: ":8787"
+      PIANMU_INDEX_URL: https://tvv.tw/https://raw.githubusercontent.com/xiaoyaDev/data/main
+      PIANMU_INDEX_MIRRORS: https://ghproxy.net/https://raw.githubusercontent.com/xiaoyaDev/data/main,https://raw.githubusercontent.com/xiaoyaDev/data/main
+    volumes:
+      - ./data:/data
