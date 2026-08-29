@@ -5,8 +5,10 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +29,16 @@ type Server struct {
 }
 
 func New(st *store.Store, fetcher *index.Fetcher, dataDir string) (*Server, error) {
-	tpl, err := template.ParseFS(templatesFS, "templates/*.html")
+	tpl, err := template.New("").Funcs(template.FuncMap{
+		"sourceLabel":   store.SourceLabel,
+		"quality":       store.QualityFromPath,
+		"categoryLabel": store.CategoryLabel,
+		"browseURL":     browseURL,
+		"add":           func(a, b int) int { return a + b },
+		"initial":       initial,
+		"validRating":   store.ValidRating,
+		"posterThumb":   store.PosterThumb,
+	}).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		return nil, err
 	}
@@ -49,28 +60,140 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query().Get("q")
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	cat := strings.TrimSpace(r.URL.Query().Get("cat"))
+	dir := strings.TrimSpace(r.URL.Query().Get("dir"))
+	src := strings.TrimSpace(r.URL.Query().Get("src"))
+	min := strings.TrimSpace(r.URL.Query().Get("min"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+
+	browsing := q == "" && (cat != "" || dir != "")
+	if q == "" {
+		if r.URL.Query().Has("src") {
+			if src == "all" {
+				src = ""
+			}
+		} else {
+			src = store.DefaultSource(cat)
+		}
+	}
+
 	var items []store.Item
+	var folders []store.Folder
+	var picks []store.Item
+	var crumbs []crumb
+	total := 0
 	var err error
 	if q != "" {
 		items, err = s.Store.Search(q, 80)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
+	} else if browsing {
+		folders, items, total, err = s.Store.Browse(store.BrowseOpts{
+			Category:  cat,
+			Dir:       dir,
+			Source:    src,
+			MinRating: store.ParseMinRating(min),
+			Page:      page,
+			Limit:     60,
+		})
+		crumbs = dirCrumbs(cat, dir, src, min)
+	} else {
+		picks, err = s.Store.ListPicks(40)
 	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	pages := (total + 59) / 60
+	cats, _ := s.Store.Categories()
 	n, _ := s.Store.Count()
 	shares, _ := s.Store.ShareCount()
 	ver, _ := s.Store.Meta("version")
 	updated, _ := s.Store.Meta("updated_at")
 	s.render(w, "home.html", map[string]any{
-		"Query":   q,
-		"Items":   items,
-		"Count":   n,
-		"Shares":  shares,
-		"Version": ver,
-		"Updated": updated,
+		"Query":      q,
+		"Cat":        cat,
+		"Dir":        dir,
+		"Src":        src,
+		"Min":        min,
+		"Page":       page,
+		"Pages":      pages,
+		"Total":      total,
+		"Items":      items,
+		"Folders":    folders,
+		"Picks":      picks,
+		"Categories": cats,
+		"Crumbs":     crumbs,
+		"Browsing":   browsing,
+		"Count":      n,
+		"Shares":     shares,
+		"Version":    ver,
+		"Updated":    updated,
 	})
+}
+
+type crumb struct {
+	Name string
+	URL  string
+}
+
+func browseURL(cat, dir, src, min, q string, page int) string {
+	v := url.Values{}
+	if q != "" {
+		v.Set("q", q)
+	}
+	if cat != "" {
+		v.Set("cat", cat)
+	}
+	if dir != "" {
+		v.Set("dir", dir)
+	}
+	if src == "" && q == "" {
+		v.Set("src", "all")
+	} else if src != "" && src != "aliyun" {
+		v.Set("src", src)
+	}
+	if min != "" {
+		v.Set("min", min)
+	}
+	if page > 1 {
+		v.Set("page", strconv.Itoa(page))
+	}
+	enc := v.Encode()
+	if enc == "" {
+		return "/"
+	}
+	return "/?" + enc
+}
+
+func initial(s string) string {
+	for _, r := range s {
+		return string(r)
+	}
+	return "?"
+}
+
+func dirCrumbs(cat, dir, src, min string) []crumb {
+	out := []crumb{{Name: "目录", URL: "/"}}
+	if cat != "" {
+		out = append(out, crumb{Name: store.CategoryLabel(cat), URL: browseURL(cat, "", src, min, "", 1)})
+	}
+	prefix := ""
+	for _, part := range strings.Split(strings.Trim(store.NormalizePath(dir), "/"), "/") {
+		if part == "" {
+			continue
+		}
+		if prefix == "" {
+			prefix = "/" + part
+		} else {
+			prefix += "/" + part
+		}
+		out = append(out, crumb{Name: part, URL: browseURL(cat, prefix, src, min, "", 1)})
+	}
+	return out
 }
 
 func (s *Server) item(w http.ResponseWriter, r *http.Request) {

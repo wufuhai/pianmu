@@ -3,47 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>pianmu</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { font-family: sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; }
-    form.search { display: flex; gap: .5rem; }
-    input[type=search] { flex: 1; padding: .5rem .6rem; }
-    button { padding: .5rem .8rem; }
-    .meta { color: gray; font-size: .9rem; margin: .8rem 0 1.2rem; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .4rem .3rem; border-bottom: 1px solid #8883; vertical-align: top; }
-    a { color: inherit; }
-    .cat { font-size: .8rem; color: gray; }
-  </style>
+  <title>{{if .Query}}{{.Query}} · {{end}}{{if .Cat}}{{categoryLabel .Cat}} · {{end}}pianmu</title>
+  {{template "libcss"}}
 </head>
 <body>
-  <h1>pianmu</h1>
-  <p class="meta">目录 {{.Count}} 条 · 分享挂载 {{.Shares}} · 版本 {{.Version}} · 更新 {{.Updated}}</p>
-  <form class="search" action="/" method="get">
-    <input type="search" name="q" value="{{.Query}}" placeholder="搜片名或路径" autofocus>
-    <button type="submit">搜索</button>
-  </form>
-  <form action="/refresh" method="post" style="margin:.6rem 0 1.4rem">
-    <button type="submit">更新社区目录</button>
-  </form>
-  <p class="meta">点开条目会给出官方分享地址。转存请用手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会拉下来。pianmu 不转存、不下载。</p>
-  <p class="meta">试搜：<a href="/?q=霸王别姬">霸王别姬</a> · <a href="/?q=流浪地球">流浪地球</a> · <a href="/?q=庆余年">庆余年</a></p>
-  {{if .Query}}
-  <table>
-    <thead><tr><th>片名</th><th>分类</th><th>评分</th></tr></thead>
-    <tbody>
-    {{range .Items}}
-      <tr>
-        <td><a href="/item?id={{.ID}}">{{.Title}}</a></td>
-        <td class="cat">{{.Category}}</td>
-        <td>{{.Rating}}</td>
-      </tr>
-    {{else}}
-      <tr><td colspan="3">没有匹配</td></tr>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">pianmu</a>
+      <form class="search" action="/" method="get">
+        <input type="search" name="q" value="{{.Query}}" placeholder="搜片名" {{if not .Browsing}}autofocus{{end}}>
+        {{if .Cat}}<input type="hidden" name="cat" value="{{.Cat}}">{{end}}
+        <button type="submit">搜索</button>
+      </form>
+      <form action="/refresh" method="post">
+        <button class="ghost" type="submit">更新目录</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">{{.Count}} 部 · {{.Shares}} 个分享挂载 · {{.Version}} · {{.Updated}}</p>
+
+    {{if .Categories}}
+    <nav class="row">
+      <a class="chip{{if and (not .Cat) (not .Browsing) (not .Query)}} on{{end}}" href="/">推荐</a>
+      {{range .Categories}}
+        <a class="chip{{if eq $.Cat .Name}} on{{end}}" href="/?cat={{.Name}}">{{.Label}} <span class="n">{{.Count}}</span></a>
+      {{end}}
+    </nav>
     {{end}}
-    </tbody>
-  </table>
-  {{end}}
+
+    {{if .Browsing}}
+    <nav class="crumbs row">
+      {{range $i, $c := .Crumbs}}{{if $i}} / {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}
+    </nav>
+    <nav class="row">
+      <a class="chip{{if eq .Src "aliyun"}} on{{end}}" href="{{browseURL .Cat .Dir "aliyun" .Min "" 1}}">阿里云</a>
+      <a class="chip{{if eq .Src ""}} on{{end}}" href="{{browseURL .Cat .Dir "" .Min "" 1}}">全部来源</a>
+      <a class="chip{{if eq .Min ""}} on{{end}}" href="{{browseURL .Cat .Dir .Src "" "" 1}}">不限评分</a>
+      <a class="chip{{if eq .Min "7"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "7" "" 1}}">7+</a>
+      <a class="chip{{if eq .Min "8"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "8" "" 1}}">8+</a>
+      <a class="chip{{if eq .Min "9"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "9" "" 1}}">9+</a>
+    </nav>
+    {{if .Folders}}
+    <h2>继续往下看</h2>
+    <nav class="row">
+      {{range .Folders}}
+        <a class="chip" href="{{browseURL $.Cat .Dir $.Src $.Min "" 1}}">{{.Name}} <span class="n">{{.Count}}</span></a>
+      {{end}}
+    </nav>
+    {{end}}
+    <p class="meta">{{.Total}} 条{{if eq .Src "aliyun"}} · 阿里云优先{{end}}</p>
+    {{end}}
+
+    {{if .Query}}
+    <h2>搜索「{{.Query}}」</h2>
+    {{template "cards" .Items}}
+    {{else if .Browsing}}
+    {{template "cards" .Items}}
+    {{if gt .Pages 1}}
+    <nav class="pager">
+      {{if gt .Page 1}}<a href="{{browseURL .Cat .Dir .Src .Min "" (add .Page -1)}}">上一页</a>{{end}}
+      <span>{{.Page}} / {{.Pages}}</span>
+      {{if lt .Page .Pages}}<a href="{{browseURL .Cat .Dir .Src .Min "" (add .Page 1)}}">下一页</a>{{end}}
+    </nav>
+    {{end}}
+    {{else}}
+    <h2>高分随便看看</h2>
+    <p class="meta">阿里云 · 8 分以上。点分类就能往下翻，不用先搜片名。</p>
+    {{template "cards" .Picks}}
+    {{end}}
+  </main>
 </body>
 </html>

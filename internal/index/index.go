@@ -203,6 +203,7 @@ func ImportZip(zipPath string, st *store.Store) (int, error) {
 		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 		for sc.Scan() {
 			if it, ok := parseLine(cat, sc.Text()); ok {
+				it.Source = store.SourceFromIndex(name, cat, it.Path)
 				items = append(items, it)
 			}
 		}
@@ -247,7 +248,22 @@ func parseLine(category, line string) (store.Item, bool) {
 		it.Rating = parts[3]
 	}
 	if len(parts) > 4 {
-		it.Poster = parts[4]
+		it.Poster = store.PosterThumb(parts[4])
+	}
+	if len(parts) > 5 && yearOK(parts[5]) {
+		it.Year = parts[5]
 	}
 	return it, it.Path != ""
+}
+
+func yearOK(s string) bool {
+	if len(s) != 4 {
+		return false
+	}
+	for i := 0; i < 4; i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }

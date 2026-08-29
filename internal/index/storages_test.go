@@ -8,12 +8,15 @@ import (
 )
 
 func TestParseLine(t *testing.T) {
-	it, ok := parseLine("movie", "./电影/日本/某部.mkv#某部#123456#9.1#http://poster")
+	it, ok := parseLine("movie", "./电影/日本/某部.mkv#某部#123456#9.1#https://img9.doubanio.com/view/photo/l/public/p1.webp#2019")
 	if !ok {
 		t.Fatal("expected item")
 	}
-	if it.Title != "某部" || it.DoubanID != "123456" || it.Rating != "9.1" {
+	if it.Title != "某部" || it.DoubanID != "123456" || it.Rating != "9.1" || it.Year != "2019" {
 		t.Fatalf("%+v", it)
+	}
+	if !strings.Contains(it.Poster, "s_ratio_poster") {
+		t.Fatalf("poster %s", it.Poster)
 	}
 }
 

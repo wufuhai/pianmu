@@ -16,6 +16,8 @@ type Item struct {
 	DoubanID string
 	Rating   string
 	Poster   string
+	Source   string
+	Year     string
 }
 
 type Store struct {
@@ -46,10 +48,12 @@ CREATE TABLE IF NOT EXISTS items (
   title TEXT NOT NULL,
   douban_id TEXT,
   rating TEXT,
-  poster TEXT
+  poster TEXT,
+  source TEXT NOT NULL DEFAULT 'aliyun'
 );
 CREATE INDEX IF NOT EXISTS idx_items_title ON items(title);
 CREATE INDEX IF NOT EXISTS idx_items_path ON items(path);
+CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -60,6 +64,22 @@ CREATE TABLE IF NOT EXISTS shares (
   share_id TEXT NOT NULL,
   share_pwd TEXT
 );
+`)
+	if err != nil {
+		return err
+	}
+	_, _ = s.db.Exec(`ALTER TABLE items ADD COLUMN source TEXT NOT NULL DEFAULT 'aliyun'`)
+	_, _ = s.db.Exec(`ALTER TABLE items ADD COLUMN year TEXT`)
+	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_source ON items(source)`); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_cat_src ON items(category, source)`); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`
+UPDATE items SET source = '115' WHERE source = 'aliyun' AND (category = '115' OR path LIKE '%115%');
+UPDATE items SET source = 'pikpak' WHERE source = 'aliyun' AND (lower(category) = 'pikpak' OR path LIKE '%PikPak%' OR path LIKE '%pikpak%');
+UPDATE items SET source = 'quark' WHERE source = 'aliyun' AND (lower(category) = 'quark' OR path LIKE '%夸克%' OR lower(path) LIKE '%quark%');
 `)
 	return err
 }
@@ -88,13 +108,17 @@ func (s *Store) ReplaceAll(items []Item) error {
 	if _, err := tx.Exec(`DELETE FROM items`); err != nil {
 		return err
 	}
-	stmt, err := tx.Prepare(`INSERT INTO items(category, path, title, douban_id, rating, poster) VALUES(?,?,?,?,?,?)`)
+	stmt, err := tx.Prepare(`INSERT INTO items(category, path, title, douban_id, rating, poster, source, year) VALUES(?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
 	defer stmt.Close()
 	for _, it := range items {
-		if _, err := stmt.Exec(it.Category, it.Path, it.Title, it.DoubanID, it.Rating, it.Poster); err != nil {
+		src := it.Source
+		if src == "" {
+			src = SourceFromIndex("", it.Category, it.Path)
+		}
+		if _, err := stmt.Exec(it.Category, it.Path, it.Title, it.DoubanID, it.Rating, it.Poster, src, it.Year); err != nil {
 			return err
 		}
 	}
@@ -117,31 +141,23 @@ func (s *Store) Search(q string, limit int) ([]Item, error) {
 	}
 	like := "%" + q + "%"
 	rows, err := s.db.Query(`
-SELECT id, category, path, title, douban_id, rating, poster
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
 FROM items
 WHERE title LIKE ? OR path LIKE ?
-ORDER BY rating DESC
+ORDER BY CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
+         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC
 LIMIT ?`, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []Item
-	for rows.Next() {
-		var it Item
-		if err := rows.Scan(&it.ID, &it.Category, &it.Path, &it.Title, &it.DoubanID, &it.Rating, &it.Poster); err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
+	return scanItems(rows)
 }
 
 func (s *Store) Get(id int64) (Item, error) {
 	var it Item
 	err := s.db.QueryRow(`
-SELECT id, category, path, title, douban_id, rating, poster
-FROM items WHERE id = ?`, id).Scan(&it.ID, &it.Category, &it.Path, &it.Title, &it.DoubanID, &it.Rating, &it.Poster)
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
+FROM items WHERE id = ?`, id).Scan(&it.ID, &it.Category, &it.Path, &it.Title, &it.DoubanID, &it.Rating, &it.Poster, &it.Source, &it.Year)
 	if err != nil {
 		return it, fmt.Errorf("get item: %w", err)
 	}

@@ -4,41 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Item.Title}} · pianmu</title>
-  <style>
-    body { font-family: sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; }
-    .path { word-break: break-all; color: gray; }
-    dt { margin-top: .8rem; color: gray; font-size: .85rem; }
-    dd { margin: .2rem 0 0; }
-    .box { border: 1px solid #8886; padding: 1rem; margin: 1.2rem 0; }
-    .hint { color: gray; font-size: .9rem; }
-  </style>
+  {{template "libcss"}}
 </head>
 <body>
-  <p><a href="/">返回搜索</a></p>
-  <h1>{{.Item.Title}}</h1>
-  <dl>
-    <dt>分类</dt><dd>{{.Item.Category}}</dd>
-    <dt>评分</dt><dd>{{.Item.Rating}}</dd>
-    <dt>豆瓣</dt>
-    <dd>
-      {{if .Item.DoubanID}}
-      <a href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">{{.Item.DoubanID}}</a>
-      {{else}}无{{end}}
-    </dd>
-    <dt>社区目录路径</dt>
-    <dd class="path">{{.Item.Path}}</dd>
-  </dl>
-
-  <div class="box">
-    {{if .HasShare}}
-    <h2>分享地址</h2>
-    <p><a href="{{.Share.URL}}" target="_blank" rel="noreferrer">{{.Share.URL}}</a></p>
-    {{if .Share.SharePwd}}<p>提取码：<strong>{{.Share.SharePwd}}</strong></p>{{end}}
-    <p class="hint">来源 {{.Share.Driver}} · 挂载 {{.Share.MountPath}}</p>
-    <p class="hint">用阿里云官方客户端打开分享并转存到「新影视资源库小能储存文件夹」，极空间备份会拉到本地。</p>
-    {{else}}
-    <p>没有匹配到分享挂载。可能是 Alias 目录，或这次 update.zip 里没有对应存储。</p>
-    {{end}}
-  </div>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/">pianmu</a>
+      <form class="search" action="/" method="get">
+        <input type="search" name="q" placeholder="搜片名">
+        <button type="submit">搜索</button>
+      </form>
+    </div>
+  </header>
+  <main class="wrap">
+    <p class="meta"><a href="{{browseURL .Item.Category "" "aliyun" "" "" 1}}">← {{categoryLabel .Item.Category}}</a></p>
+    <div class="detail">
+      <div class="poster">
+        {{if .Item.Poster}}
+        <img src="{{.Item.Poster}}" alt="" referrerpolicy="no-referrer">
+        {{else}}
+        <span class="ph">{{initial .Item.Title}}</span>
+        {{end}}
+      </div>
+      <div>
+        <h1>{{.Item.Title}}</h1>
+        <p class="meta">{{sourceLabel .Item.Source}} · {{categoryLabel .Item.Category}}{{if quality .Item.Path}} · {{quality .Item.Path}}{{end}}{{if validRating .Item.Rating}} · {{.Item.Rating}} 分{{end}}</p>
+        {{if .HasShare}}
+        <p>
+          <a class="go" href="{{.Share.URL}}" target="_blank" rel="noreferrer">打开分享</a>
+          {{if .Item.DoubanID}}<a class="go alt" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">豆瓣</a>{{end}}
+        </p>
+        {{if .Share.SharePwd}}<p>提取码 <strong>{{.Share.SharePwd}}</strong></p>{{end}}
+        <p class="hint">用手点阿里云客户端转存到「新影视资源库小能储存文件夹」，极空间备份会拉下来。</p>
+        {{else}}
+        <p class="hint">没有匹配到分享挂载。可能是 Alias 目录，或这次 update.zip 里没有对应存储。</p>
+        {{if .Item.DoubanID}}<p><a class="go alt" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">豆瓣</a></p>{{end}}
+        {{end}}
+        <dl>
+          <dt>社区目录路径</dt>
+          <dd class="path">{{.Item.Path}}</dd>
+        </dl>
+      </div>
+    </div>
+  </main>
 </body>
 </html>
