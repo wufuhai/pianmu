@@ -14,8 +14,11 @@ import (
 var insertRe = regexp.MustCompile(`(?i)INSERT INTO x_storages VALUES\((\d+),'((?:[^']|'')*)',\d+,'([^']+)',`)
 
 type addition struct {
-	ShareID  string `json:"share_id"`
-	SharePwd string `json:"share_pwd"`
+	ShareID      string `json:"share_id"`
+	SharePwd     string `json:"share_pwd"`
+	ShareCode    string `json:"share_code"`
+	ReceiveCode  string `json:"receive_code"`
+	RootFolderID string `json:"root_folder_id"`
 }
 
 func (f *Fetcher) DownloadUpdate(destZip string) error {
@@ -73,14 +76,21 @@ func parseStoragesSQL(r io.Reader) ([]store.Share, error) {
 			}
 		}
 		if extra.ShareID == "" {
+			extra.ShareID = extra.ShareCode
+		}
+		if extra.SharePwd == "" {
+			extra.SharePwd = extra.ReceiveCode
+		}
+		if extra.ShareID == "" {
 			continue
 		}
 		out = append(out, store.Share{
-			MountPath: store.NormalizePath(mount),
-			Driver:    driver,
-			ShareID:   extra.ShareID,
-			SharePwd:  extra.SharePwd,
-			URL:       store.ShareURL(driver, extra.ShareID),
+			MountPath:    store.NormalizePath(mount),
+			Driver:       driver,
+			ShareID:      extra.ShareID,
+			SharePwd:     extra.SharePwd,
+			RootFolderID: extra.RootFolderID,
+			URL:          store.ShareDeepURL(driver, extra.ShareID, extra.RootFolderID, extra.SharePwd),
 		})
 	}
 	return out, sc.Err()

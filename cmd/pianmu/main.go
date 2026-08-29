@@ -26,6 +26,14 @@ func main() {
 	}
 	defer st.Close()
 
+	if uzip := filepath.Join(dataDir, "update.zip"); fileExists(uzip) {
+		if n, err := index.ImportUpdateZip(uzip, st); err != nil {
+			log.Printf("reload shares: %v", err)
+		} else {
+			log.Printf("shares %d", n)
+		}
+	}
+
 	srv, err := web.New(st, index.NewFetcher(baseURL), dataDir)
 	if err != nil {
 		log.Fatal(err)
@@ -51,4 +59,9 @@ func env(k, def string) string {
 		return v
 	}
 	return def
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
 }

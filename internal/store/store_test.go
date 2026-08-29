@@ -14,8 +14,8 @@ func TestResolveShareLongestPrefix(t *testing.T) {
 
 	if err := st.ReplaceShares([]Share{
 		{MountPath: "/电影", Driver: "AliyundriveShare", ShareID: "short"},
-		{MountPath: "/电影/日本", Driver: "AliyundriveShare", ShareID: "long", SharePwd: "73mn"},
-		{MountPath: "/电视剧", Driver: "PikPakShare", ShareID: "pk1"},
+		{MountPath: "/电影/日本", Driver: "AliyundriveShare", ShareID: "long", SharePwd: "73mn", RootFolderID: "folderjp"},
+		{MountPath: "/电视剧", Driver: "PikPakShare", ShareID: "pk1", RootFolderID: "pkfolder"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -24,10 +24,10 @@ func TestResolveShareLongestPrefix(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("ok=%v err=%v", ok, err)
 	}
-	if sh.ShareID != "long" || sh.SharePwd != "73mn" {
+	if sh.ShareID != "long" || sh.SharePwd != "73mn" || sh.RelPath != "某部.mkv" {
 		t.Fatalf("%+v", sh)
 	}
-	if sh.URL != "https://www.alipan.com/s/long" {
+	if sh.URL != "https://www.alipan.com/s/long/folder/folderjp?pwd=73mn" {
 		t.Fatalf("url %s", sh.URL)
 	}
 
@@ -35,8 +35,15 @@ func TestResolveShareLongestPrefix(t *testing.T) {
 	if err != nil || !ok || sh.ShareID != "pk1" {
 		t.Fatalf("ok=%v err=%v %+v", ok, err, sh)
 	}
-	if sh.URL != "https://mypikpak.com/s/pk1" {
-		t.Fatalf("url %s", sh.URL)
+	if sh.RelPath != "某剧" || sh.URL != "https://mypikpak.com/s/pk1/pkfolder" {
+		t.Fatalf("url %s rel=%s", sh.URL, sh.RelPath)
+	}
+
+	if got := RelPath("./电影/中国/霸王别姬", "/电影/中国"); got != "霸王别姬" {
+		t.Fatalf("rel %q", got)
+	}
+	if got := RelPath("/电影/中国", "/电影/中国"); got != "" {
+		t.Fatalf("empty rel %q", got)
 	}
 
 	_, ok, err = st.ResolveShare("./纪录片/x")

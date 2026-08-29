@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -62,7 +63,8 @@ CREATE TABLE IF NOT EXISTS shares (
   mount_path TEXT PRIMARY KEY,
   driver TEXT NOT NULL,
   share_id TEXT NOT NULL,
-  share_pwd TEXT
+  share_pwd TEXT,
+  root_folder_id TEXT
 );
 `)
 	if err != nil {
@@ -70,6 +72,7 @@ CREATE TABLE IF NOT EXISTS shares (
 	}
 	_, _ = s.db.Exec(`ALTER TABLE items ADD COLUMN source TEXT NOT NULL DEFAULT 'aliyun'`)
 	_, _ = s.db.Exec(`ALTER TABLE items ADD COLUMN year TEXT`)
+	_, _ = s.db.Exec(`ALTER TABLE shares ADD COLUMN root_folder_id TEXT`)
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_source ON items(source)`); err != nil {
 		return err
 	}
@@ -165,11 +168,13 @@ FROM items WHERE id = ?`, id).Scan(&it.ID, &it.Category, &it.Path, &it.Title, &i
 }
 
 type Share struct {
-	MountPath string
-	Driver    string
-	ShareID   string
-	SharePwd  string
-	URL       string
+	MountPath    string
+	Driver       string
+	ShareID      string
+	SharePwd     string
+	RootFolderID string
+	RelPath      string
+	URL          string
 }
 
 func (s *Store) ReplaceShares(shares []Share) error {
@@ -181,7 +186,7 @@ func (s *Store) ReplaceShares(shares []Share) error {
 	if _, err := tx.Exec(`DELETE FROM shares`); err != nil {
 		return err
 	}
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO shares(mount_path, driver, share_id, share_pwd) VALUES(?,?,?,?)`)
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO shares(mount_path, driver, share_id, share_pwd, root_folder_id) VALUES(?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -190,7 +195,7 @@ func (s *Store) ReplaceShares(shares []Share) error {
 		if sh.ShareID == "" || sh.MountPath == "" {
 			continue
 		}
-		if _, err := stmt.Exec(sh.MountPath, sh.Driver, sh.ShareID, sh.SharePwd); err != nil {
+		if _, err := stmt.Exec(sh.MountPath, sh.Driver, sh.ShareID, sh.SharePwd, sh.RootFolderID); err != nil {
 			return err
 		}
 	}
@@ -236,7 +241,7 @@ func pathClean(p string) string {
 
 func (s *Store) ResolveShare(itemPath string) (Share, bool, error) {
 	p := NormalizePath(itemPath)
-	rows, err := s.db.Query(`SELECT mount_path, driver, share_id, share_pwd FROM shares`)
+	rows, err := s.db.Query(`SELECT mount_path, driver, share_id, share_pwd, COALESCE(root_folder_id, '') FROM shares`)
 	if err != nil {
 		return Share{}, false, err
 	}
@@ -245,7 +250,7 @@ func (s *Store) ResolveShare(itemPath string) (Share, bool, error) {
 	bestLen := -1
 	for rows.Next() {
 		var sh Share
-		if err := rows.Scan(&sh.MountPath, &sh.Driver, &sh.ShareID, &sh.SharePwd); err != nil {
+		if err := rows.Scan(&sh.MountPath, &sh.Driver, &sh.ShareID, &sh.SharePwd, &sh.RootFolderID); err != nil {
 			return Share{}, false, err
 		}
 		mp := NormalizePath(sh.MountPath)
@@ -257,7 +262,8 @@ func (s *Store) ResolveShare(itemPath string) (Share, bool, error) {
 		}
 		if len(mp) > bestLen {
 			sh.MountPath = mp
-			sh.URL = ShareURL(sh.Driver, sh.ShareID)
+			sh.RelPath = RelPath(p, mp)
+			sh.URL = ShareDeepURL(sh.Driver, sh.ShareID, sh.RootFolderID, sh.SharePwd)
 			best = sh
 			bestLen = len(mp)
 		}
@@ -271,16 +277,50 @@ func (s *Store) ResolveShare(itemPath string) (Share, bool, error) {
 	return best, true, nil
 }
 
+func RelPath(itemPath, mountPath string) string {
+	p := NormalizePath(itemPath)
+	mp := NormalizePath(mountPath)
+	if mp == "/" {
+		return strings.TrimPrefix(p, "/")
+	}
+	if p == mp {
+		return ""
+	}
+	if strings.HasPrefix(p, mp+"/") {
+		return p[len(mp)+1:]
+	}
+	return strings.TrimPrefix(p, "/")
+}
+
 func ShareURL(driver, shareID string) string {
+	return ShareDeepURL(driver, shareID, "", "")
+}
+
+func ShareDeepURL(driver, shareID, folderID, pwd string) string {
 	if shareID == "" {
 		return ""
 	}
+	folderID = strings.TrimSpace(folderID)
+	if strings.EqualFold(folderID, "root") {
+		folderID = ""
+	}
+	var out string
 	switch {
 	case strings.Contains(strings.ToLower(driver), "pikpak"):
-		return "https://mypikpak.com/s/" + shareID
+		out = "https://mypikpak.com/s/" + shareID
+		if folderID != "" {
+			out += "/" + folderID
+		}
 	case strings.Contains(driver, "115"):
-		return "https://115.com/s/" + shareID
+		out = "https://115.com/s/" + shareID
 	default:
-		return "https://www.alipan.com/s/" + shareID
+		out = "https://www.alipan.com/s/" + shareID
+		if folderID != "" {
+			out += "/folder/" + folderID
+		}
 	}
+	if pwd != "" {
+		out += "?pwd=" + url.QueryEscape(pwd)
+	}
+	return out
 }

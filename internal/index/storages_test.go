@@ -29,10 +29,27 @@ func TestParseStoragesSQL(t *testing.T) {
 	if len(shares) != 1 {
 		t.Fatalf("got %d shares", len(shares))
 	}
-	if shares[0].ShareID != "KNeWdavJkkK" || shares[0].SharePwd != "73mn" {
+	if shares[0].ShareID != "KNeWdavJkkK" || shares[0].SharePwd != "73mn" || shares[0].RootFolderID != "abc" {
 		t.Fatalf("%+v", shares[0])
 	}
-	if shares[0].URL != "https://www.alipan.com/s/KNeWdavJkkK" {
+	if shares[0].URL != "https://www.alipan.com/s/KNeWdavJkkK/folder/abc?pwd=73mn" {
+		t.Fatalf("url %s", shares[0].URL)
+	}
+}
+
+func TestParseStoragesSQL115ShareCode(t *testing.T) {
+	sql := `INSERT INTO x_storages VALUES(12800,'/电影/蓝光5600部（115）',0,'115 Share',10,'work','{"cookie":"xxx","root_folder_id":"2950","share_code":"swzjtqy33du","receive_code":"u6d3"}','','2022-09-29',0,'name','ASC','front',0,'302_redirect','');`
+	shares, err := parseStoragesSQL(strings.NewReader(sql))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shares) != 1 {
+		t.Fatalf("got %d shares", len(shares))
+	}
+	if shares[0].ShareID != "swzjtqy33du" || shares[0].SharePwd != "u6d3" {
+		t.Fatalf("%+v", shares[0])
+	}
+	if shares[0].URL != "https://115.com/s/swzjtqy33du?pwd=u6d3" {
 		t.Fatalf("url %s", shares[0].URL)
 	}
 }

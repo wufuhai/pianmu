@@ -35,6 +35,18 @@
           {{if .Item.DoubanID}}<a class="go alt" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">豆瓣</a>{{end}}
         </p>
         {{if .Share.SharePwd}}<p>提取码 <strong>{{.Share.SharePwd}}</strong></p>{{end}}
+        {{if .Share.RelPath}}
+        <dl>
+          <dt>分享内路径</dt>
+          <dd class="pathrow">
+            <code class="path" id="relpath">{{.Share.RelPath}}</code>
+            <button type="button" class="ghost" id="copyrel">复制</button>
+          </dd>
+        </dl>
+        <p class="hint">打开后进入该挂载目录，再按上面的路径找到这部片子。官方网页不能按路径跳转，社区索引也没有单部片子的文件 ID。</p>
+        {{else}}
+        <p class="hint">打开后就是这部片子所在的挂载目录。</p>
+        {{end}}
         <p class="hint">用手点阿里云客户端转存到「新影视资源库小能储存文件夹」，极空间备份会拉下来。</p>
         {{else}}
         <p class="hint">没有匹配到分享挂载。可能是 Alias 目录，或这次 update.zip 里没有对应存储。</p>
@@ -47,5 +59,22 @@
       </div>
     </div>
   </main>
+  <script>
+    (function () {
+      var btn = document.getElementById("copyrel");
+      var path = document.getElementById("relpath");
+      if (!btn || !path) return;
+      btn.addEventListener("click", function () {
+        var text = path.textContent || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = "已复制";
+          }).catch(function () {
+            btn.textContent = "复制失败";
+          });
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
