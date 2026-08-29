@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pianmu</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; }
+    form.search { display: flex; gap: .5rem; }
+    input[type=search] { flex: 1; padding: .5rem .6rem; }
+    button { padding: .5rem .8rem; }
+    .meta { color: gray; font-size: .9rem; margin: .8rem 0 1.2rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .4rem .3rem; border-bottom: 1px solid #8883; vertical-align: top; }
+    a { color: inherit; }
+    .cat { font-size: .8rem; color: gray; }
+  </style>
+</head>
+<body>
+  <h1>pianmu</h1>
+  <p class="meta">目录 {{.Count}} 条 · 分享挂载 {{.Shares}} · 版本 {{.Version}} · 更新 {{.Updated}}</p>
+  <form class="search" action="/" method="get">
+    <input type="search" name="q" value="{{.Query}}" placeholder="搜片名或路径" autofocus>
+    <button type="submit">搜索</button>
+  </form>
+  <form action="/refresh" method="post" style="margin:.6rem 0 1.4rem">
+    <button type="submit">更新社区目录</button>
+  </form>
+  <p class="meta">点开条目会给出官方分享地址。转存请用手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会拉下来。pianmu 不转存、不下载。</p>
+  <p class="meta">试搜：<a href="/?q=霸王别姬">霸王别姬</a> · <a href="/?q=流浪地球">流浪地球</a> · <a href="/?q=庆余年">庆余年</a></p>
+  {{if .Query}}
+  <table>
+    <thead><tr><th>片名</th><th>分类</th><th>评分</th></tr></thead>
+    <tbody>
+    {{range .Items}}
+      <tr>
+        <td><a href="/item?id={{.ID}}">{{.Title}}</a></td>
+        <td class="cat">{{.Category}}</td>
+        <td>{{.Rating}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="3">没有匹配</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</body>
+</html>
