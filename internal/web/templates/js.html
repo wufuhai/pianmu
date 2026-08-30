@@ -63,7 +63,7 @@
     });
 
     /* ---------- 列表海报：进视野才加载，并发约 4；本会话已成功/失败的 URL 不重打 ---------- */
-    var lazies = document.querySelectorAll(".poster [data-poster]");
+    var lazies = document.querySelectorAll(".poster [data-poster], .poster [data-ph]");
     if (lazies.length) {
       var MAX = 4;
       var active = 0;
@@ -81,12 +81,11 @@
         try { sessionStorage.setItem(storeKey, JSON.stringify(map)); } catch (e) {}
       }
 
-      function showImg(el, url, fromCache) {
+      function showImg(el, url, final) {
         var img = new Image();
         img.alt = "";
         img.decoding = "async";
         img.referrerPolicy = "no-referrer";
-        if (fromCache) { img.classList.add("loaded"); }
         img.onload = function () {
           remember(okSet, url, OK_KEY);
           if (el.parentNode) { el.parentNode.replaceChild(img, el); }
@@ -96,46 +95,63 @@
         };
         img.onerror = function () {
           remember(failSet, url, FAIL_KEY);
-          el.classList.add("err");
           active--;
-          pump();
+          degrade(el, final);
         };
+        img.src = url;
+      }
+
+      // degrade：拿不到海报就退到分类默认海报（data-fallback），默认图再失败才留 .ph err。
+      function degrade(el, final) {
+        var fb = el.getAttribute("data-fallback");
+        if (!final && fb) {
+          el.removeAttribute("data-fallback");
+          active++;
+          showImg(el, fb, true);
+          return;
+        }
+        el.classList.add("err");
+        pump();
+      }
+
+      // mountCached：本会话已成功过的 URL，直接挂 src 走缓存，不占并发槽。
+      function mountCached(el, url, final) {
+        var fb = el.getAttribute("data-fallback");
+        el.removeAttribute("data-fallback");
+        var usedFB = false;
+        var img = new Image();
+        img.alt = "";
+        img.decoding = "async";
+        img.referrerPolicy = "no-referrer";
+        img.classList.add("loaded");
+        img.onerror = function () {
+          delete okSet[url];
+          try { sessionStorage.setItem(OK_KEY, JSON.stringify(okSet)); } catch (e) {}
+          remember(failSet, url, FAIL_KEY);
+          if (!final && fb && !usedFB) { usedFB = true; img.src = fb; return; }
+          if (img.parentNode) {
+            var ph = document.createElement("span");
+            ph.className = "ph err";
+            ph.setAttribute("aria-hidden", "true");
+            ph.innerHTML = '<span class="ph-reel"></span>';
+            img.parentNode.replaceChild(ph, img);
+          }
+        };
+        if (el.parentNode) { el.parentNode.replaceChild(img, el); }
         img.src = url;
       }
 
       function loadOne(el) {
         var url = el.getAttribute("data-poster");
+        var isPH = !url; // 条目本身没有海报，直接上分类默认图
+        if (isPH) { url = el.getAttribute("data-fallback"); }
         el.removeAttribute("data-poster");
+        el.removeAttribute("data-ph");
         if (!url) { return; }
-        if (failSet[url]) {
-          el.classList.add("err");
-          return;
-        }
-        if (okSet[url]) {
-          // 本会话已拿到过：直接挂 src，走浏览器缓存，不占并发槽排队。
-          var img = new Image();
-          img.alt = "";
-          img.decoding = "async";
-          img.referrerPolicy = "no-referrer";
-          img.classList.add("loaded");
-          img.onerror = function () {
-            delete okSet[url];
-            try { sessionStorage.setItem(OK_KEY, JSON.stringify(okSet)); } catch (e) {}
-            remember(failSet, url, FAIL_KEY);
-            if (img.parentNode) {
-              var ph = document.createElement("span");
-              ph.className = "ph err";
-              ph.setAttribute("aria-hidden", "true");
-              ph.innerHTML = '<span class="ph-reel"></span>';
-              img.parentNode.replaceChild(ph, img);
-            }
-          };
-          if (el.parentNode) { el.parentNode.replaceChild(img, el); }
-          img.src = url;
-          return;
-        }
+        if (okSet[url]) { mountCached(el, url, isPH); return; }
+        if (failSet[url]) { degrade(el, isPH); return; }
         active++;
-        showImg(el, url, false);
+        showImg(el, url, isPH);
       }
 
       function pump() {
@@ -167,7 +183,16 @@
         if (s) { s.remove(); }
       }
       function ok() { img.classList.add("loaded"); settle(); }
+      var usedFB = false;
       function bad() {
+        // 先退到分类默认海报，默认图也失败才把图撤掉留占位。
+        var fb = img.getAttribute("data-fallback");
+        if (fb && !usedFB) {
+          usedFB = true;
+          img.removeAttribute("data-fallback");
+          img.src = fb;
+          return;
+        }
         img.remove();
         settle();
       }

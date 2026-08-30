@@ -41,7 +41,9 @@
           <span class="ph-reel"></span>
         </span>
         {{if .Item.Poster}}
-          <img src="{{.Item.Poster}}" alt="{{.Item.Title}}" referrerpolicy="no-referrer">
+          <img src="{{.Item.Poster}}" alt="{{.Item.Title}}" referrerpolicy="no-referrer" data-fallback="{{posterPH .Item.Category}}">
+        {{else}}
+          <img src="{{posterPH .Item.Category}}" alt="{{.Item.Title}}" class="loaded">
         {{end}}
       </div>
 
@@ -66,6 +68,13 @@
             <div class="surl">{{.Share.URL}}</div>
             <button class="btn icon copy" type="button" data-copy="{{.Share.URL}}" data-toast="链接已复制" title="复制链接" aria-label="复制链接">{{template "copyicon"}}</button>
           </div>
+          {{if .HasDeepLink}}
+          <div class="stitle" style="margin-top:.65rem">深链</div>
+          <div class="copy-row">
+            <div class="surl">{{.DeepURL}}</div>
+            <button class="btn icon copy" type="button" data-copy="{{.DeepURL}}" data-toast="深链已复制" title="复制深链" aria-label="复制深链">{{template "copyicon"}}</button>
+          </div>
+          {{end}}
           {{if .Share.SharePwd}}
           <div class="pwd">
             <span>提取码</span>
@@ -85,10 +94,8 @@
           <p class="hint">这部就在分享根目录。</p>
           {{end}}
           <div class="acts">
-            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener"{{if .Share.SharePwd}} data-open-share data-pwd="{{.Share.SharePwd}}"{{end}} title="{{if .Share.SharePwd}}先复制提取码再打开分享{{else}}打开挂载文件夹，再按相对路径往下找{{end}}">打开分享</a>
+            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if .Share.SharePwd}} data-open-share data-pwd="{{.Share.SharePwd}}"{{end}} title="{{if .HasDeepLink}}打开深链位置{{else if .Share.SharePwd}}先复制提取码再打开分享{{else}}打开挂载文件夹{{end}}">{{if .HasDeepLink}}打开深链{{else}}打开分享{{end}}</a>
           </div>
-          <p class="hint">社区索引没有单部 file_id，官方分享只能开到挂载文件夹，不能直接跳到这一部。打开后按上面的相对路径一层层点进去。</p>
-          <p class="hint">转存请手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会负责落盘。</p>
         </div>
         {{else}}
         <div class="share missing">
@@ -108,8 +115,21 @@
             <dd class="path">{{.Item.Path}}</dd>
             <dt>挂载来源</dt>
             <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
+            {{if .HasDeepLink}}
+            <dt>深链 folder_id</dt>
+            <dd class="path">{{.DeepFolderID}}</dd>
+            {{end}}
           </dl>
           {{if .CanExclude}}
+          {{if .HasShare}}
+          <form class="deep-form" action="/deep-link" method="post">
+            <label>深链 folder_id
+              <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
+            </label>
+            <input type="hidden" name="id" value="{{.Item.ID}}">
+            <button class="btn" type="submit">保存深链</button>
+          </form>
+          {{end}}
           <div class="extra-acts">
             {{template "excludebtn" .}}
           </div>

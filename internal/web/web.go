@@ -25,6 +25,23 @@ var templatesFS embed.FS
 //go:embed assets/favicon.svg
 var faviconSVG []byte
 
+//go:embed assets/posters/*.svg
+var postersFS embed.FS
+
+// posterKeys 是有默认海报的分类，键名与 store.CategoryLabel 一致。
+var posterKeys = map[string]bool{
+	"movie": true, "tv": true, "docu": true, "reality": true,
+	"comics": true, "video": true, "unknown": true,
+}
+
+// posterPH 给出分类默认海报的站内地址，未收录的分类退回 unknown。
+func posterPH(category string) string {
+	if !posterKeys[category] {
+		category = "unknown"
+	}
+	return "/ph/" + category + ".svg"
+}
+
 const pageSize = 60
 
 // progressState 是可序列化的更新进度快照。
@@ -107,6 +124,7 @@ func New(st *store.Store, fetcher *index.Fetcher, dataDir string) (*Server, erro
 		"srcClass":      srcClass,
 		"dict":          dict,
 		"nf":            formatInt,
+		"posterPH":      posterPH,
 	}).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		return nil, err
@@ -123,10 +141,12 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /favicon.svg", s.favicon)
+	mux.HandleFunc("GET /ph/{cat}", s.posterPHFile)
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /item", s.item)
 	mux.HandleFunc("GET /excludes", s.excludes)
 	mux.HandleFunc("POST /exclude", s.excludePost)
+	mux.HandleFunc("POST /deep-link", s.deepLinkPost)
 	mux.HandleFunc("POST /refresh", s.refresh)
 	mux.HandleFunc("POST /refresh-interval", s.refreshIntervalPost)
 	mux.HandleFunc("GET /api/status", s.status)
@@ -143,6 +163,23 @@ func (s *Server) favicon(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("Cache-Control", "public, max-age=604800")
 	_, _ = w.Write(faviconSVG)
+}
+
+// posterPHFile 分发分类默认海报。只认 posterKeys 里的键，避免路径穿越。
+func (s *Server) posterPHFile(w http.ResponseWriter, r *http.Request) {
+	// 通配符必须是完整路径段，所以文件名后缀在这里剥掉。
+	cat := strings.TrimSuffix(r.PathValue("cat"), ".svg")
+	if !posterKeys[cat] {
+		cat = "unknown"
+	}
+	b, err := postersFS.ReadFile("assets/posters/ph-" + cat + ".svg")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=604800")
+	_, _ = w.Write(b)
 }
 
 // query 是列表页与条目页共用的上下文，用于翻页和「上一条/下一条」。
@@ -602,10 +639,22 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		already, _ = s.Store.PathIsExcluded(it.Path)
 	}
 
+	deepURL, deepFolder, hasDeep := applyDeepLink(s.Store, it, sh, ok)
+	openURL := ""
+	if hasDeep && deepURL != "" {
+		openURL = deepURL
+	} else if ok {
+		openURL = sh.URL
+	}
+
 	data := map[string]any{
 		"Item":            it,
 		"Share":           sh,
 		"HasShare":        ok,
+		"OpenURL":         openURL,
+		"HasDeepLink":     hasDeep,
+		"DeepURL":         deepURL,
+		"DeepFolderID":    deepFolder,
 		"Q":               qq,
 		"Prev":            prev,
 		"Next":            next,

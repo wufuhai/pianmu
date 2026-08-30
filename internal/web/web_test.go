@@ -274,6 +274,34 @@ func TestExcludeUpdatePrefix(t *testing.T) {
 	}
 }
 
+func TestDeepLinkPostAndItemPage(t *testing.T) {
+	st, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	form := url.Values{"id": {strconv.FormatInt(id, 10)}, "folder_id": {"deepFolder99"}}
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/deep-link", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "http://127.0.0.1:8787")
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("save code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	it, _ := st.Get(id)
+	dl, ok, err := st.GetDeepLink(it.Path)
+	if err != nil || !ok || dl.FolderID != "deepFolder99" {
+		t.Fatalf("stored %+v ok=%v err=%v", dl, ok, err)
+	}
+	ireq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
+	ireq.RemoteAddr = "127.0.0.1:9"
+	irec := httptest.NewRecorder()
+	h.ServeHTTP(irec, ireq)
+	page := irec.Body.String()
+	if !strings.Contains(page, "打开深链") || !strings.Contains(page, "/folder/deepFolder99") {
+		t.Fatalf("item page missing deep link UI")
+	}
+}
+
 func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 	_, srv, id := seedExcludeItem(t)
 	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
@@ -294,7 +322,6 @@ func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 		"alipan.com/s/",
 		"测试/某部.mkv",
 		`data-toast="相对路径已复制"`,
-		"只能开到挂载文件夹",
 	} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("missing %q", want)

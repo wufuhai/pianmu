@@ -90,7 +90,10 @@ UPDATE items SET source = 'quark' WHERE source = 'aliyun' AND (lower(category) =
 	if err := s.migrateExcludes(); err != nil {
 		return err
 	}
-	return s.migrateHomePicks()
+	if err := s.migrateHomePicks(); err != nil {
+		return err
+	}
+	return s.migrateDeepLinks()
 }
 
 func (s *Store) Meta(key string) (string, error) {

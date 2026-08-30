@@ -398,6 +398,33 @@ func TestExcludeFiltersSearchBrowsePicks(t *testing.T) {
 	}
 }
 
+func TestDeepLinkSurvivesReplaceAll(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	path := "./电影/有效/活着"
+	if err := st.SetDeepLink(path, "folderABC"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: path, Title: "活着", Rating: "9.2", Poster: "https://x/p.webp", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	dl, ok, err := st.GetDeepLink(path)
+	if err != nil || !ok || dl.FolderID != "folderABC" {
+		t.Fatalf("deep link after replace %+v ok=%v err=%v", dl, ok, err)
+	}
+	if err := st.SetDeepLink(path, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := st.GetDeepLink(path); err != nil || ok {
+		t.Fatalf("clear should remove ok=%v err=%v", ok, err)
+	}
+}
+
 func TestNeedsHomePicksRebuild(t *testing.T) {
 	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.Local)
 	if !NeedsHomePicksRebuild("", now) {
