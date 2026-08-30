@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{{.Item.Title}} · 片目</title>
   <meta name="description" content="{{.Item.Title}} · 片目只给官方分享地址，不转存、不下载。">
   {{template "libcss"}}
@@ -54,33 +54,38 @@
           {{$q := quality .Item.Path}}{{if $q}}<span class="tag q">{{$q}}</span>{{end}}
           {{if validRating .Item.Rating}}<span class="tag rate">{{.Item.Rating}} 分</span>{{end}}
           {{if .Item.Year}}<span class="tag">{{.Item.Year}}</span>{{end}}
+          {{if .Item.DoubanID}}
+          <a class="tag douban" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener" title="打开豆瓣页面">{{template "doubanicon"}}豆瓣</a>
+          {{end}}
         </div>
 
         {{if .HasShare}}
         <div class="share">
           <div class="stitle">{{sourceLabel .Item.Source}}官方分享</div>
-          <div class="surl">{{.Share.URL}}</div>
+          <div class="copy-row">
+            <div class="surl">{{.Share.URL}}</div>
+            <button class="btn icon copy" type="button" data-copy="{{.Share.URL}}" data-toast="链接已复制" title="复制链接" aria-label="复制链接">{{template "copyicon"}}</button>
+          </div>
           {{if .Share.SharePwd}}
           <div class="pwd">
             <span>提取码</span>
             <code>{{.Share.SharePwd}}</code>
-            <button class="btn" type="button" data-copy="{{.Share.SharePwd}}">复制</button>
+            <button class="btn icon copy" type="button" data-copy="{{.Share.SharePwd}}" data-toast="提取码已复制" title="复制提取码" aria-label="复制提取码">{{template "copyicon"}}</button>
           </div>
           {{end}}
           {{if .Share.RelPath}}
           <div class="rel">
             <div class="stitle">打开后按此路径往下找</div>
-            <div class="path">{{.Share.RelPath}}</div>
-            <button class="btn" type="button" data-copy="{{.Share.RelPath}}">复制相对路径</button>
+            <div class="copy-row">
+              <div class="path">{{.Share.RelPath}}</div>
+              <button class="btn icon copy" type="button" data-copy="{{.Share.RelPath}}" data-toast="相对路径已复制" title="复制相对路径" aria-label="复制相对路径">{{template "copyicon"}}</button>
+            </div>
           </div>
           {{else}}
           <p class="hint">这部就在分享根目录。</p>
           {{end}}
           <div class="acts">
-            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener" title="打开挂载文件夹，再按相对路径往下找">打开分享</a>
-            <button class="btn" type="button" data-copy="{{.Share.URL}}">复制链接</button>
-            {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
-            {{template "excludebtn" .}}
+            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener"{{if .Share.SharePwd}} data-open-share data-pwd="{{.Share.SharePwd}}"{{end}} title="{{if .Share.SharePwd}}先复制提取码再打开分享{{else}}打开挂载文件夹，再按相对路径往下找{{end}}">打开分享</a>
           </div>
           <p class="hint">社区索引没有单部 file_id，官方分享只能开到挂载文件夹，不能直接跳到这一部。打开后按上面的相对路径一层层点进去。</p>
           <p class="hint">转存请手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会负责落盘。</p>
@@ -91,19 +96,25 @@
           <div class="surl">没有匹配到分享挂载</div>
           <p class="hint">可能是 Alias 目录，或者这次 update.zip 里没有对应的存储记录。可以点「更新目录」重拉一次。</p>
           <div class="acts">
-            {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
             <a class="btn" href="/?q={{.Item.Title}}">按片名再搜一次</a>
-            {{template "excludebtn" .}}
           </div>
         </div>
         {{end}}
 
-        <dl class="dl">
-          <dt>社区目录路径</dt>
-          <dd class="path">{{.Item.Path}}</dd>
-          <dt>挂载来源</dt>
-          <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
-        </dl>
+        <details class="extra">
+          <summary>详情</summary>
+          <dl class="dl">
+            <dt>社区目录路径</dt>
+            <dd class="path">{{.Item.Path}}</dd>
+            <dt>挂载来源</dt>
+            <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
+          </dl>
+          {{if .CanExclude}}
+          <div class="extra-acts">
+            {{template "excludebtn" .}}
+          </div>
+          {{end}}
+        </details>
       </div>
     </div>
 
@@ -134,7 +145,7 @@
   <dialog id="exclude-dialog" class="exclude-dlg">
     <form method="post" action="/exclude">
       <h2>确认排除路径</h2>
-      <p>将按「目录相对路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
+      <p>将按「目录路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
       {{if .HasShare}}
       <p class="hint">匹配到的官方分享（只读对照，不是排除依据）：</p>
       <div class="surl">{{.Share.URL}}</div>
@@ -142,8 +153,9 @@
       <p class="hint">没有匹配到官方分享。排除仍然按下面的目录路径生效。</p>
       {{end}}
       <label>要排除的目录路径
-        <input type="text" name="path_prefix" required autocomplete="off" spellcheck="false">
+        <input type="text" name="path_prefix" autocomplete="off" spellcheck="false" placeholder="留空 = 排除整个分享文件夹">
       </label>
+      <p class="hint">可改成更短或更深的前缀；留空则排除整个分享挂载文件夹。</p>
       <p class="hint exclude-dlg-err" hidden></p>
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="id" value="">

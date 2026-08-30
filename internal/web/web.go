@@ -22,6 +22,9 @@ import (
 //go:embed templates/*
 var templatesFS embed.FS
 
+//go:embed assets/favicon.svg
+var faviconSVG []byte
+
 const pageSize = 60
 
 // progressState 是可序列化的更新进度快照。
@@ -119,6 +122,7 @@ func New(st *store.Store, fetcher *index.Fetcher, dataDir string) (*Server, erro
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
+	mux.HandleFunc("GET /favicon.svg", s.favicon)
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /item", s.item)
 	mux.HandleFunc("GET /excludes", s.excludes)
@@ -132,6 +136,13 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte("ok\n"))
+}
+
+// favicon 返回内嵌的 SVG 标识。资源随二进制走，多缓存一周。
+func (s *Server) favicon(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=604800")
+	_, _ = w.Write(faviconSVG)
 }
 
 // query 是列表页与条目页共用的上下文，用于翻页和「上一条/下一条」。

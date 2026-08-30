@@ -220,6 +220,23 @@ func TestExcludePostRejectsRootAndOutsideMount(t *testing.T) {
 	}
 }
 
+func TestExcludePostEmptyPathMeansWholeMount(t *testing.T) {
+	st, srv, id := seedExcludeItem(t)
+	rec := postExclude(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}, "path_prefix": {""},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("empty path code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	list, err := st.ListExcludes()
+	if err != nil || len(list) != 1 || list[0].PathPrefix != "/电影/无效分享" {
+		t.Fatalf("want whole mount, got %+v err=%v", list, err)
+	}
+	if !strings.Contains(list[0].Note, "整个挂载") {
+		t.Fatalf("note=%q", list[0].Note)
+	}
+}
+
 func TestExcludeUpdatePrefix(t *testing.T) {
 	st, srv, id := seedExcludeItem(t)
 	h := srv.Handler()
@@ -270,13 +287,13 @@ func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 	}
 	for _, want := range []string{
 		`id="exclude-dialog"`,
-		"目录相对路径",
+		"留空 = 排除整个分享文件夹",
 		"不会改阿里云分享",
 		`name="path_prefix"`,
 		"匹配到的官方分享",
 		"alipan.com/s/",
 		"测试/某部.mkv",
-		"复制相对路径",
+		`data-toast="相对路径已复制"`,
 		"只能开到挂载文件夹",
 	} {
 		if !strings.Contains(page, want) {

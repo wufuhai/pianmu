@@ -118,7 +118,15 @@ func (s *Server) addExcludeFromItem(r *http.Request) error {
 	}
 	raw := strings.TrimSpace(r.FormValue("path_prefix"))
 	if raw == "" {
-		raw = suggested
+		// 目录路径留空：排除整个分享挂载文件夹；没有挂载时退回建议的文件夹前缀。
+		if mp := store.MountExcludePrefix(mount); mp != "" {
+			raw = mp
+			if note == "" || strings.HasPrefix(note, "文件夹 ·") {
+				note = "整个挂载 · " + mp
+			}
+		} else {
+			raw = suggested
+		}
 	}
 	prefix, err := store.ValidateExcludePrefix(raw, mount, suggested)
 	if err != nil {

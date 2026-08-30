@@ -186,11 +186,13 @@
       if (!managePop || !manageBtn) { return; }
       managePop.hidden = true;
       manageBtn.setAttribute("aria-expanded", "false");
+      document.body.classList.remove("manage-open");
     }
     function openManage() {
       if (!managePop || !manageBtn) { return; }
       managePop.hidden = false;
       manageBtn.setAttribute("aria-expanded", "true");
+      document.body.classList.add("manage-open");
     }
     if (manageBtn && managePop) {
       document.addEventListener("click", function (ev) {
@@ -298,26 +300,50 @@
 
     document.addEventListener("click", function (ev) {
       var el = ev.target;
-      while (el && el !== document && !el.getAttribute) { el = el.parentNode; }
-      var b = el && el.getAttribute ? el.getAttribute("data-copy") : null;
-      var node = b === null && el && el.closest ? el.closest("[data-copy]") : null;
+      while (el && el !== document && !(el.getAttribute && el.closest)) { el = el.parentNode; }
+      if (!el || el === document) { return; }
+
+      /* 打开分享：有提取码时先写入剪贴板再跳转（同一次点击手势内同步复制，避免被拦截） */
+      var openShare = el.closest ? el.closest("[data-open-share]") : null;
+      if (openShare) {
+        var pwd = openShare.getAttribute("data-pwd") || "";
+        if (pwd) {
+          ev.preventDefault();
+          var copied = fallbackCopy(pwd);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pwd).catch(function () {});
+          }
+          toast(copied ? "提取码已复制，正在打开…" : "请手动复制提取码后再打开");
+          var href = openShare.getAttribute("href");
+          if (href) {
+            window.open(href, "_blank", "noopener,noreferrer");
+          }
+          return;
+        }
+      }
+
+      var b = el.getAttribute ? el.getAttribute("data-copy") : null;
+      var node = b === null && el.closest ? el.closest("[data-copy]") : null;
       if (node) { b = node.getAttribute("data-copy"); }
       else if (b === null) { return; }
+      if (!node) { node = el; }
       var text = b || "";
+      var okMsg = (node.getAttribute && node.getAttribute("data-toast")) || "已复制";
+      var failMsg = "复制失败，请手动选中";
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(
-          function () { toast("已复制"); },
-          function () { toast(fallbackCopy(text) ? "已复制" : "复制失败，请手动选中"); }
+          function () { toast(okMsg); },
+          function () { toast(fallbackCopy(text) ? okMsg : failMsg); }
         );
         return;
       }
-      toast(fallbackCopy(text) ? "已复制" : "复制失败，请手动选中");
+      toast(fallbackCopy(text) ? okMsg : failMsg);
     });
 
     /* ---------- 排除路径确认框 ---------- */
     function normalizeExcludePath(p) {
       p = String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").trim();
-      if (!p) { return "/"; }
+      if (!p) { return ""; }
       if (p.charAt(0) !== "/") { p = "/" + p; }
       return p;
     }
@@ -330,15 +356,23 @@
         if (sender && sender.getAttribute("formmethod") === "dialog") { return; }
         var input = form.querySelector("[name=path_prefix]");
         if (!input) { return; }
-        var p = normalizeExcludePath(input.value);
-        if (p === "/" || p === "") {
+        var raw = String(input.value || "").trim();
+        var p = normalizeExcludePath(raw);
+        // 留空：服务端按「整个分享文件夹」处理；显式填 / 仍禁止（整库）。
+        if (raw !== "" && (p === "/" )) {
           ev.preventDefault();
           var errEl = form.querySelector(".exclude-dlg-err");
           if (errEl) {
             errEl.hidden = false;
-            errEl.textContent = "不能排除整个目录库，请填写一条具体的目录路径。";
+            errEl.textContent = "不能排除整个目录库。留空可排除整个分享文件夹，或填写具体路径。";
           }
           input.focus();
+          return;
+        }
+        if (raw === "") {
+          input.value = "";
+        } else {
+          input.value = p;
         }
       });
     }

@@ -1,3 +1,7 @@
+{{define "copyicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>{{end}}
+
+{{define "doubanicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h8M8 17h5"/></svg>{{end}}
+
 {{define "searchicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>{{end}}
 
 {{define "sunicon"}}<svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>{{end}}
@@ -6,7 +10,7 @@
 
 {{define "gearicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>{{end}}
 
-{{define "homeicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.6 10.4V20h10.8V10.4"/><path d="M10 20v-5.6h4V20"/></svg>{{end}}
+{{define "homeicon"}}<svg viewBox="0 0 32 32" aria-hidden="true"><defs><mask id="bm-m"><rect x="4" y="4" width="24" height="24" rx="4.5" fill="#ffffff"/><rect x="8" y="9.6" width="16" height="4.8" rx="2.4" fill="#000000"/><rect x="8" y="17.6" width="16" height="4.8" rx="2.4" fill="#000000"/></mask></defs><rect width="32" height="32" fill="currentColor" mask="url(#bm-m)"/></svg>{{end}}
 
 {{define "topstart"}}
 <a class="brand" href="/" title="片目 · 回首页" aria-label="片目，回首页">
@@ -72,9 +76,9 @@
 {{define "excludebtn"}}
 {{if .CanExclude}}
   {{if .AlreadyExcluded}}
-  <a class="btn" href="/excludes" title="这条已在排除前缀下">已排除</a>
+  <a class="extra-link" href="/excludes" title="这条已在排除前缀下">已排除 · 查看列表</a>
   {{else}}
-  <button type="button" class="btn danger" data-exclude-open data-id="{{.Item.ID}}" data-scope="folder" data-prefix="{{.FolderPrefix}}" title="排除这个文件夹，搜索不再出现">排除</button>
+  <button type="button" class="extra-link danger" data-exclude-open data-id="{{.Item.ID}}" data-scope="folder" data-prefix="{{.FolderPrefix}}" title="排除这个文件夹，搜索不再出现">排除此文件夹</button>
   {{end}}
 {{end}}
 {{end}}
@@ -83,7 +87,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   {{if .Searching}}
     <title>{{.Query}} · 搜索 · 片目</title>
   {{else if .Browsing}}
@@ -190,7 +194,7 @@
         <h2>继续往下看</h2>
         <span class="more">{{len .Folders}} 个子目录</span>
       </div>
-      <nav class="row">
+      <nav class="row folders">
         {{range .Folders}}
           <a class="chip folder" href="{{browseURL $.Cat .Dir $.Src $.Min $.Qual "" 1}}" title="{{.Name}}"><span class="t">{{.Name}}</span> <span class="n">{{.Count}}</span></a>
         {{end}}
@@ -289,9 +293,6 @@
 
       {{/* ---------- 首页：搜索 + 分类导航 + 高分推荐 ---------- */}}
       <section class="hero">
-        <p class="hero-kicker">pianmu</p>
-        <h1>片目</h1>
-        <p>局域网影视目录。在 {{nf .Count}} 条里检索，给出官方分享地址和提取码。不转存、不下载。</p>
         <form class="search" action="/" method="get">
           <div class="search-field">
             {{template "searchicon"}}
@@ -301,9 +302,9 @@
         </form>
         <div class="stats">
           <span><b>{{nf .Count}}</b> 条目录</span>
-          <span><b>{{.Shares}}</b> 个分享挂载</span>
-          <span>版本 <b>{{.Version}}</b></span>
-          <span>更新于 <b>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</b></span>
+          <span><b>{{.Shares}}</b> 分享</span>
+          <span>v<b>{{.Version}}</b></span>
+          <span>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</span>
         </div>
         <div class="quick">
           {{range takeItems 6 .Categories}}
