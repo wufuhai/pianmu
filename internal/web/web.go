@@ -147,6 +147,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /excludes", s.excludes)
 	mux.HandleFunc("POST /exclude", s.excludePost)
 	mux.HandleFunc("POST /deep-link", s.deepLinkPost)
+	mux.HandleFunc("POST /deeplink-scan", s.deeplinkScanPost)
 	mux.HandleFunc("POST /refresh", s.refresh)
 	mux.HandleFunc("POST /refresh-interval", s.refreshIntervalPost)
 	mux.HandleFunc("GET /api/status", s.status)
@@ -651,6 +652,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	if ok && !hasDeep {
 		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
 	}
+	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && shareFolderScanURL(sh) != ""
 
 	data := map[string]any{
 		"Item":            it,
@@ -661,6 +663,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		"DeepURL":         deepURL,
 		"DeepFolderID":    deepFolder,
 		"FindName":        findName,
+		"CanRequestScan":  canScan,
 		"Q":               qq,
 		"Prev":            prev,
 		"Next":            next,

@@ -252,6 +252,13 @@
   .manage-pop .refresh-set { margin-top: .75rem; }
   .manage-pop #refresh-form { margin: .75rem 0 0; }
   .manage-pop #refresh-btn { width: 100%; }
+  .manage-pop .manage-deeplink {
+    display: flex; flex-direction: column; align-items: flex-start; gap: .15rem;
+    width: 100%; margin-top: .75rem; text-decoration: none; box-sizing: border-box;
+  }
+  .manage-pop .manage-deeplink b {
+    font-weight: 600; font-size: .78rem; word-break: break-all; color: var(--acc);
+  }
   .refresh-set {
     display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem;
   }
@@ -528,6 +535,10 @@
   .share.missing { border-style: dashed; }
   .share .stitle { font-size: .8rem; color: var(--muted); letter-spacing: .03em; }
   .share .surl { font-size: .9rem; word-break: break-all; margin-top: .25rem; color: var(--text); }
+  a.surl {
+    color: var(--acc); text-decoration: none;
+  }
+  a.surl:hover { text-decoration: underline; }
   .share .acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; align-items: center; }
 
   .copy-row {
@@ -834,7 +845,8 @@
       padding: .55rem .65rem;
     }
     .manage-pop #refresh-btn,
-    .manage-pop .refresh-set .btn {
+    .manage-pop .refresh-set .btn,
+    .manage-pop .manage-deeplink {
       width: 100%;
       min-height: 48px;
     }

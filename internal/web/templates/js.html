@@ -328,6 +328,53 @@
       while (el && el !== document && !(el.getAttribute && el.closest)) { el = el.parentNode; }
       if (!el || el === document) { return; }
 
+      /* 内网：把当前分享加入深链扫描队列 */
+      var reqScan = el.closest ? el.closest("#req-scan") : null;
+      if (reqScan && !reqScan.disabled) {
+        ev.preventDefault();
+        var id = reqScan.getAttribute("data-id") || "";
+        var msgEl = document.getElementById("req-scan-msg");
+        reqScan.disabled = true;
+        if (msgEl) { msgEl.textContent = "正在加入定位队列…"; }
+        var body = new URLSearchParams();
+        body.set("id", id);
+        fetch("/deeplink-scan", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "Accept": "application/json",
+            "X-Requested-With": "fetch"
+          },
+          body: body.toString(),
+          credentials: "same-origin"
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              return { ok: res.ok, status: res.status, data: data || {} };
+            }).catch(function () {
+              return { ok: res.ok, status: res.status, data: {} };
+            });
+          })
+          .then(function (r) {
+            var text = (r.data && (r.data.message || r.data.error)) || (r.ok ? "已加入队列" : "请求失败");
+            if (r.data && r.data.already) {
+              text = r.data.message || "这个分享已在扫描队列里";
+            }
+            if (msgEl) { msgEl.textContent = text; }
+            toast(text);
+            if (!r.ok && !(r.data && r.data.already)) {
+              reqScan.disabled = false;
+            }
+          })
+          .catch(function (e) {
+            var text = "联系失败：" + (e && e.message ? e.message : "网络错误");
+            if (msgEl) { msgEl.textContent = text; }
+            toast(text);
+            reqScan.disabled = false;
+          });
+        return;
+      }
+
       /* 打开分享：提取码优先复制；否则复制定位文件名（大目录 Ctrl+F） */
       var openShare = el.closest ? el.closest("[data-open-share]") : null;
       if (openShare) {

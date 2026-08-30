@@ -58,6 +58,7 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 - `PIANMU_PUBLIC=1` 关掉排除路径、手动「更新目录」和改自动频率（默认私网来源可管理；Docker 桥接 IP 也算内网）
 - `PIANMU_REFRESH_INTERVAL` 默认 `168h`（每周）。只接受 `24h`/`72h`/`168h`/`336h`/`720h`/`off`（或 `never`/`0`）；页面保存的值优先
 - `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
+- `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）；设了且内网访问时，无深链条目可「帮我定位文件夹」代理入队
 
 index 行：`path#title#douban_id#rating#poster[#year...]`。`parts[5]` 是 4 位数字才当年份。海报 URL 入库前走 `store.PosterThumb`（`/photo/l|raw|m/` → `s_ratio_poster`）。
 

@@ -63,17 +63,13 @@
 
         {{if .HasShare}}
         <div class="share">
-          <div class="stitle">{{sourceLabel .Item.Source}}官方分享</div>
+          <div class="stitle">{{sourceLabel .Item.Source}}网盘位置</div>
           <div class="copy-row">
-            <div class="surl">{{.Share.URL}}</div>
-            <button class="btn icon copy" type="button" data-copy="{{.Share.URL}}" data-toast="链接已复制" title="复制链接" aria-label="复制链接">{{template "copyicon"}}</button>
+            <a class="surl" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener">{{.OpenURL}}</a>
+            <button class="btn icon copy" type="button" data-copy="{{.OpenURL}}" data-toast="链接已复制" title="复制链接" aria-label="复制链接">{{template "copyicon"}}</button>
           </div>
-          {{if .HasDeepLink}}
-          <div class="stitle" style="margin-top:.65rem">深链</div>
-          <div class="copy-row">
-            <div class="surl">{{.DeepURL}}</div>
-            <button class="btn icon copy" type="button" data-copy="{{.DeepURL}}" data-toast="深链已复制" title="复制深链" aria-label="复制深链">{{template "copyicon"}}</button>
-          </div>
+          {{if and .HasDeepLink (ne .Share.URL .OpenURL)}}
+          <p class="hint">已定位到这部所在文件夹；挂载根目录另见详情。</p>
           {{end}}
           {{if .Share.SharePwd}}
           <div class="pwd">
@@ -82,7 +78,7 @@
             <button class="btn icon copy" type="button" data-copy="{{.Share.SharePwd}}" data-toast="提取码已复制" title="复制提取码" aria-label="复制提取码">{{template "copyicon"}}</button>
           </div>
           {{end}}
-          {{if .Share.RelPath}}
+          {{if and .Share.RelPath (not .HasDeepLink)}}
           <div class="rel">
             <div class="stitle">打开后按此路径往下找</div>
             <div class="copy-row">
@@ -90,22 +86,28 @@
               <button class="btn icon copy" type="button" data-copy="{{.Share.RelPath}}" data-toast="相对路径已复制" title="复制相对路径" aria-label="复制相对路径">{{template "copyicon"}}</button>
             </div>
           </div>
-          {{else}}
+          {{else if not .Share.RelPath}}
           <p class="hint">这部就在分享根目录。</p>
           {{end}}
           {{if .FindName}}
           <div class="row">
-            <span class="k">定位文件名</span>
+            <span class="k">文件名</span>
             <div class="v path-row">
               <code class="path">{{.FindName}}</code>
-              <button class="btn icon copy" type="button" data-copy="{{.FindName}}" data-toast="文件名已复制，打开分享后 Ctrl+F 粘贴搜索" title="复制文件名以便在大目录里搜索" aria-label="复制文件名">{{template "copyicon"}}</button>
+              <button class="btn icon copy" type="button" data-copy="{{.FindName}}" data-toast="文件名已复制，打开后 Ctrl+F 粘贴搜索" title="复制文件名以便在目录里搜索" aria-label="复制文件名">{{template "copyicon"}}</button>
             </div>
           </div>
-          <p class="hint">官方分享只能落到文件夹。若目录里文件很多，打开后用 Ctrl+F（Mac：⌘F）搜这份文件名。</p>
+          <p class="hint">网盘只能打开到文件夹。目录里文件很多时，打开后用 Ctrl+F（Mac：⌘F）搜上面的文件名。</p>
           {{end}}
           <div class="acts">
-            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if or .Share.SharePwd .FindName}} data-open-share{{if .Share.SharePwd}} data-pwd="{{.Share.SharePwd}}"{{end}}{{if .FindName}} data-find="{{.FindName}}"{{end}}{{end}} title="{{if .HasDeepLink}}打开深链位置{{else if .Share.SharePwd}}先复制提取码再打开分享{{else if .FindName}}先复制文件名再打开，便于 Ctrl+F{{else}}打开挂载文件夹{{end}}">{{if .HasDeepLink}}打开深链{{else}}打开分享{{end}}</a>
+            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if or .Share.SharePwd .FindName}} data-open-share{{if .Share.SharePwd}} data-pwd="{{.Share.SharePwd}}"{{end}}{{if .FindName}} data-find="{{.FindName}}"{{end}}{{end}} title="{{if .Share.SharePwd}}先复制提取码再打开{{else if .FindName}}先复制文件名再打开，便于搜索{{else}}在网盘中打开{{end}}">打开网盘</a>
+            {{if .CanRequestScan}}
+            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这个分享加入后台定位队列">帮我定位文件夹</button>
+            {{end}}
           </div>
+          {{if .CanRequestScan}}
+          <p class="hint" id="req-scan-msg">内网可用：点「帮我定位文件夹」后，后台会慢慢扫出更准的位置。</p>
+          {{end}}
         </div>
         {{else}}
         <div class="share missing">
@@ -125,20 +127,24 @@
             <dd class="path">{{.Item.Path}}</dd>
             <dt>挂载来源</dt>
             <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
+            {{if .HasShare}}
+            <dt>挂载根链接</dt>
+            <dd><a class="path" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener">{{.Share.URL}}</a></dd>
+            {{end}}
             {{if .HasDeepLink}}
-            <dt>深链 folder_id</dt>
+            <dt>精确文件夹 ID</dt>
             <dd class="path">{{.DeepFolderID}}</dd>
             {{end}}
           </dl>
           {{if .CanExclude}}
           {{if .HasShare}}
           <form class="deep-form" action="/deep-link" method="post">
-            <label>深链 folder_id
+            <label>精确文件夹 ID
               <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
             </label>
-            <p class="hint">填<strong>所在文件夹</strong>的 id（不是单文件）。单一文件躺在大目录里时，打开后用上方「定位文件名」Ctrl+F。</p>
+            <p class="hint">填<strong>所在文件夹</strong>的 id（不是单文件）。打开网盘后若文件很多，用上方文件名 Ctrl+F。</p>
             <input type="hidden" name="id" value="{{.Item.ID}}">
-            <button class="btn" type="submit">保存深链</button>
+            <button class="btn" type="submit">保存位置</button>
           </form>
           {{end}}
           <div class="extra-acts">

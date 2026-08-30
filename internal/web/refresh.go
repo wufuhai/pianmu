@@ -323,14 +323,20 @@ func (s *Server) manageView(r *http.Request) map[string]any {
 	if len(picksBuilt) > 16 {
 		picksBuilt = picksBuilt[:16] // 显示到分钟
 	}
+	canManage := s.canManage(r)
+	deeplinkURL := ""
+	if canManage {
+		deeplinkURL = deeplinkDashboardURL()
+	}
 	return map[string]any{
-		"CanManage":       s.canManage(r),
+		"CanManage":       canManage,
 		"Updated":         updated,
 		"NextRefresh":     formatNextRefresh(next, now, interval, n),
 		"RefreshEvery":    intervalLabel(interval),
 		"RefreshInterval": intervalPreset(interval),
 		"RefreshHour":     hour,
 		"PicksBuiltAt":    picksBuilt,
+		"DeeplinkURL":     deeplinkURL,
 	}
 }
 

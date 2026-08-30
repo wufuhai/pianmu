@@ -297,7 +297,7 @@ func TestDeepLinkPostAndItemPage(t *testing.T) {
 	irec := httptest.NewRecorder()
 	h.ServeHTTP(irec, ireq)
 	page := irec.Body.String()
-	if !strings.Contains(page, "打开深链") || !strings.Contains(page, "/folder/deepFolder99") {
+	if !strings.Contains(page, "打开网盘") || !strings.Contains(page, "/folder/deepFolder99") {
 		t.Fatalf("item page missing deep link UI")
 	}
 }
@@ -372,6 +372,9 @@ func TestRefreshButtonHiddenWhenNotManage(t *testing.T) {
 	}
 	if strings.Contains(page, "manage-bar") {
 		t.Fatal("manage bar should be inside the settings popover, not inline")
+	}
+	if strings.Contains(page, `class="btn manage-deeplink"`) {
+		t.Fatal("without PIANMU_DEEPLINK_URL, settings should not show deeplink link")
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/", nil)
@@ -491,5 +494,42 @@ func TestRefreshIntervalPageOverridesEnv(t *testing.T) {
 	}
 	if srv.refreshInterval() != 72*time.Hour {
 		t.Fatalf("page value should win, got %s", srv.refreshInterval())
+	}
+}
+
+func TestManagePanelShowsDeeplinkWhenAlive(t *testing.T) {
+	resetDeeplinkProbeForTest()
+	t.Cleanup(func() {
+		resetDeeplinkProbeForTest()
+		t.Setenv("PIANMU_DEEPLINK_URL", "")
+	})
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+
+	t.Setenv("PIANMU_DEEPLINK_URL", ts.URL)
+	_, srv, _ := seedExcludeItem(t)
+	h := srv.Handler()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	page := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(page, `class="btn manage-deeplink"`) || !strings.Contains(page, ts.URL) {
+		t.Fatalf("LAN home should show live deeplink URL, code=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/", nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if strings.Contains(rec.Body.String(), `class="btn manage-deeplink"`) {
+		t.Fatal("public visitor should not see deeplink link")
 	}
 }

@@ -68,6 +68,12 @@
     <form id="refresh-form" action="/refresh" method="post">
       <button class="btn primary" id="refresh-btn" type="submit">更新目录</button>
     </form>
+    {{if .DeeplinkURL}}
+    <a class="btn manage-deeplink" href="{{.DeeplinkURL}}" target="_blank" rel="noreferrer noopener" title="打开定位队列，查看扫描结果">
+      <span>定位队列</span>
+      <b>{{.DeeplinkURL}}</b>
+    </a>
+    {{end}}
   </div>
 </div>
 {{end}}

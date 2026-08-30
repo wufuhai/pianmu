@@ -16,5 +16,7 @@ services:
       PIANMU_INDEX_MIRRORS: https://ghproxy.net/https://raw.githubusercontent.com/xiaoyaDev/data/main,https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_REFRESH_INTERVAL: 168h
       PIANMU_REFRESH_HOUR: "3"
+      # 旁路深链扫描器；内网条目页可「帮我定位文件夹」
+      PIANMU_DEEPLINK_URL: http://10.0.0.200:8788
     volumes:
       - ./data:/data
