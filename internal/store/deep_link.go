@@ -63,7 +63,11 @@ INSERT INTO deep_links(path, folder_id, updated_at) VALUES(?,?,?)
 ON CONFLICT(path) DO UPDATE SET
   folder_id = excluded.folder_id,
   updated_at = excluded.updated_at`, p, folderID, now)
-	return err
+	if err != nil {
+		return err
+	}
+	_ = s.ClearDeepLinkInterest(p)
+	return nil
 }
 
 func (s *Store) DeepLinkCount() (int, error) {

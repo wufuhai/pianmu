@@ -646,6 +646,11 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	} else if ok {
 		openURL = sh.URL
 	}
+	findName := store.MediaFileName(it.Path)
+	// 点开条目且尚无深链：记兴趣，旁路扫描器按需补全（不做全库扫）。
+	if ok && !hasDeep {
+		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
+	}
 
 	data := map[string]any{
 		"Item":            it,
@@ -655,6 +660,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		"HasDeepLink":     hasDeep,
 		"DeepURL":         deepURL,
 		"DeepFolderID":    deepFolder,
+		"FindName":        findName,
 		"Q":               qq,
 		"Prev":            prev,
 		"Next":            next,

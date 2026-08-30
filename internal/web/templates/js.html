@@ -328,17 +328,28 @@
       while (el && el !== document && !(el.getAttribute && el.closest)) { el = el.parentNode; }
       if (!el || el === document) { return; }
 
-      /* 打开分享：有提取码时先写入剪贴板再跳转（同一次点击手势内同步复制，避免被拦截） */
+      /* 打开分享：提取码优先复制；否则复制定位文件名（大目录 Ctrl+F） */
       var openShare = el.closest ? el.closest("[data-open-share]") : null;
       if (openShare) {
         var pwd = openShare.getAttribute("data-pwd") || "";
-        if (pwd) {
+        var findName = openShare.getAttribute("data-find") || "";
+        var clip = pwd || findName;
+        if (clip) {
           ev.preventDefault();
-          var copied = fallbackCopy(pwd);
+          var copied = fallbackCopy(clip);
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(pwd).catch(function () {});
+            navigator.clipboard.writeText(clip).catch(function () {});
           }
-          toast(copied ? "提取码已复制，正在打开…" : "请手动复制提取码后再打开");
+          var msg;
+          if (pwd) {
+            msg = copied ? "提取码已复制，正在打开…" : "请手动复制提取码后再打开";
+            if (findName) {
+              msg = copied ? "提取码已复制；进目录后点「定位文件名」再 Ctrl+F" : msg;
+            }
+          } else {
+            msg = copied ? "文件名已复制，打开后 Ctrl+F 定位" : "请手动复制文件名后再打开";
+          }
+          toast(msg);
           var href = openShare.getAttribute("href");
           if (href) {
             window.open(href, "_blank", "noopener,noreferrer");

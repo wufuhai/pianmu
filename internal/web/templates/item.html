@@ -93,8 +93,18 @@
           {{else}}
           <p class="hint">这部就在分享根目录。</p>
           {{end}}
+          {{if .FindName}}
+          <div class="row">
+            <span class="k">定位文件名</span>
+            <div class="v path-row">
+              <code class="path">{{.FindName}}</code>
+              <button class="btn icon copy" type="button" data-copy="{{.FindName}}" data-toast="文件名已复制，打开分享后 Ctrl+F 粘贴搜索" title="复制文件名以便在大目录里搜索" aria-label="复制文件名">{{template "copyicon"}}</button>
+            </div>
+          </div>
+          <p class="hint">官方分享只能落到文件夹。若目录里文件很多，打开后用 Ctrl+F（Mac：⌘F）搜这份文件名。</p>
+          {{end}}
           <div class="acts">
-            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if .Share.SharePwd}} data-open-share data-pwd="{{.Share.SharePwd}}"{{end}} title="{{if .HasDeepLink}}打开深链位置{{else if .Share.SharePwd}}先复制提取码再打开分享{{else}}打开挂载文件夹{{end}}">{{if .HasDeepLink}}打开深链{{else}}打开分享{{end}}</a>
+            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if or .Share.SharePwd .FindName}} data-open-share{{if .Share.SharePwd}} data-pwd="{{.Share.SharePwd}}"{{end}}{{if .FindName}} data-find="{{.FindName}}"{{end}}{{end}} title="{{if .HasDeepLink}}打开深链位置{{else if .Share.SharePwd}}先复制提取码再打开分享{{else if .FindName}}先复制文件名再打开，便于 Ctrl+F{{else}}打开挂载文件夹{{end}}">{{if .HasDeepLink}}打开深链{{else}}打开分享{{end}}</a>
           </div>
         </div>
         {{else}}
@@ -126,6 +136,7 @@
             <label>深链 folder_id
               <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
             </label>
+            <p class="hint">填<strong>所在文件夹</strong>的 id（不是单文件）。单一文件躺在大目录里时，打开后用上方「定位文件名」Ctrl+F。</p>
             <input type="hidden" name="id" value="{{.Item.ID}}">
             <button class="btn" type="submit">保存深链</button>
           </form>

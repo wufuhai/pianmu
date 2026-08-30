@@ -47,6 +47,12 @@ func TestResolveShareLongestPrefix(t *testing.T) {
 	if got := RelPath("/电影/中国", "/电影/中国"); got != "" {
 		t.Fatalf("empty rel %q", got)
 	}
+	if got := MediaFileName("./电影/中国/[那山].Postmen.2002.mkv"); got != "[那山].Postmen.2002.mkv" {
+		t.Fatalf("media name=%q", got)
+	}
+	if got := MediaFileName("./电影/中国/活着"); got != "" {
+		t.Fatalf("folder should have no media name, got %q", got)
+	}
 
 	_, ok, err = st.ResolveShare("./纪录片/x")
 	if err != nil || ok {
@@ -395,6 +401,39 @@ func TestExcludeFiltersSearchBrowsePicks(t *testing.T) {
 	n, err = st.SearchCount("某部")
 	if err != nil || n != 2 {
 		t.Fatalf("after undo count=%d err=%v", n, err)
+	}
+}
+
+func TestDeepLinkInterestTouchAndClear(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	path := "./电影/有效/活着"
+	if err := st.TouchDeepLinkInterest(path, 7, "活着", "aliyun"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.TouchDeepLinkInterest(path, 7, "活着", "aliyun"); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.DeepLinkInterestCount()
+	if err != nil || n != 1 {
+		t.Fatalf("count=%d err=%v", n, err)
+	}
+	if err := st.SetDeepLink(path, "folderABC"); err != nil {
+		t.Fatal(err)
+	}
+	n, err = st.DeepLinkInterestCount()
+	if err != nil || n != 0 {
+		t.Fatalf("interest should clear after deep link count=%d err=%v", n, err)
+	}
+	if err := st.TouchDeepLinkInterest(path, 7, "活着", "aliyun"); err != nil {
+		t.Fatal(err)
+	}
+	n, err = st.DeepLinkInterestCount()
+	if err != nil || n != 0 {
+		t.Fatalf("should not re-touch when deep link exists count=%d err=%v", n, err)
 	}
 }
 

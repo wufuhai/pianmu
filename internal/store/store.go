@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -93,7 +94,10 @@ UPDATE items SET source = 'quark' WHERE source = 'aliyun' AND (lower(category) =
 	if err := s.migrateHomePicks(); err != nil {
 		return err
 	}
-	return s.migrateDeepLinks()
+	if err := s.migrateDeepLinks(); err != nil {
+		return err
+	}
+	return s.migrateDeepLinkInterest()
 }
 
 func (s *Store) Meta(key string) (string, error) {
@@ -395,6 +399,24 @@ func RelPath(itemPath, mountPath string) string {
 		return p[len(mp)+1:]
 	}
 	return strings.TrimPrefix(p, "/")
+}
+
+// MediaFileName 若路径末段像视频文件，返回该文件名（用于大目录内 Ctrl+F 定位）。
+// 官方分享页只有 /folder/{id}，到不了单文件；平铺几百条时靠文件名搜索。
+func MediaFileName(itemPath string) string {
+	p := NormalizePath(itemPath)
+	base := path.Base(p)
+	if base == "." || base == "/" || base == "" {
+		return ""
+	}
+	ext := strings.ToLower(path.Ext(base))
+	switch ext {
+	case ".mkv", ".mp4", ".avi", ".ts", ".m2ts", ".iso", ".rmvb", ".wmv", ".mov",
+		".flv", ".webm", ".m4v", ".mpg", ".mpeg", ".vob", ".strm":
+		return base
+	default:
+		return ""
+	}
 }
 
 func ShareURL(driver, shareID string) string {
