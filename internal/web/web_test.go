@@ -162,7 +162,7 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	body, _ := io.ReadAll(rec.Result().Body)
-	if rec.Code != 200 || !strings.Contains(string(body), "排除这个文件夹") {
+	if rec.Code != 200 || !strings.Contains(string(body), `data-exclude-open`) || !strings.Contains(string(body), "排除") {
 		t.Fatalf("loopback item page should show exclude, code=%d", rec.Code)
 	}
 
@@ -180,7 +180,7 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	body, _ = io.ReadAll(rec.Result().Body)
-	if strings.Contains(string(body), "排除这个文件夹") || strings.Contains(string(body), "排除无效路径") {
+	if strings.Contains(string(body), `class="btn danger"`) || strings.Contains(string(body), "id=\"exclude-dialog\"") {
 		t.Fatal("public item page should hide exclude controls")
 	}
 }
@@ -275,6 +275,9 @@ func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 		`name="path_prefix"`,
 		"匹配到的官方分享",
 		"alipan.com/s/",
+		"测试/某部.mkv",
+		"复制相对路径",
+		"只能开到挂载文件夹",
 	} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("missing %q", want)

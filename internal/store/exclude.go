@@ -225,6 +225,51 @@ func (s *Store) PathIsExcluded(itemPath string) (bool, error) {
 	return false, nil
 }
 
+func (s *Store) ExcludeShareIDs() ([]string, error) {
+	rows, err := s.db.Query(`SELECT DISTINCT share_id FROM excludes WHERE TRIM(COALESCE(share_id, '')) != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		id = strings.TrimSpace(id)
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) dropExcludedShares(items []Item) ([]Item, error) {
+	ids, err := s.ExcludeShareIDs()
+	if err != nil || len(ids) == 0 {
+		return items, err
+	}
+	hit := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		hit[id] = struct{}{}
+	}
+	out := make([]Item, 0, len(items))
+	for _, it := range items {
+		sh, ok, err := s.ResolveShare(it.Path)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if _, skip := hit[sh.ShareID]; skip {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
 func (s *Store) ExcludeCount() (int, error) {
 	var n int
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM excludes`).Scan(&n)

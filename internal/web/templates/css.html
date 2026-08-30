@@ -106,12 +106,24 @@
     display: flex; gap: .6rem; align-items: center;
   }
   .brand {
-    font-weight: 750; letter-spacing: .06em; font-size: 1.02rem;
-    white-space: nowrap; display: inline-flex; align-items: center; gap: .45rem;
+    flex: none; min-width: 0;
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .15rem .35rem .15rem .2rem;
+    border-radius: 10px; color: inherit;
   }
-  .brand .dot {
-    width: 9px; height: 9px; border-radius: 50%;
-    background: var(--acc); box-shadow: 0 0 0 4px var(--acc-soft);
+  .brand:hover { background: var(--surface-2); }
+  .brand svg { width: 20px; height: 20px; color: var(--acc); flex: none; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+  .brand-name { font-weight: 750; font-size: 1.02rem; letter-spacing: .06em; }
+  .brand-sub { font-size: .68rem; color: var(--muted); letter-spacing: .02em; }
+
+  .hero-kicker {
+    margin: 0 0 .35rem; color: var(--acc);
+    font-size: .78rem; font-weight: 650; letter-spacing: .14em; text-transform: lowercase;
+  }
+  .top-actions {
+    margin-left: auto; flex: none;
+    display: flex; align-items: center; gap: .45rem;
   }
 
   .search { position: relative; display: flex; flex: 1; min-width: 0; }
@@ -160,6 +172,10 @@
     background: var(--acc); border-color: var(--acc); color: var(--acc-ink); font-weight: 650;
   }
   .btn.primary:hover { filter: brightness(1.07); }
+  .btn.danger {
+    background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 650;
+  }
+  .btn.danger:hover { filter: brightness(1.06); }
   .btn.icon { padding: .5rem; width: 38px; display: inline-flex; align-items: center; justify-content: center; }
   .btn.icon svg { width: 17px; height: 17px; }
 
@@ -265,7 +281,26 @@
   }
   .fbody { display: flex; flex-wrap: wrap; gap: .35rem; flex: 1; }
 
-  .active-summary { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-top: .55rem; }
+  .active-summary {
+    display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+    margin: .85rem 0 0; padding: .55rem .7rem;
+    border: 1px solid var(--line-soft); border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .active-summary .as-label {
+    flex: none; color: var(--muted); font-size: .8rem; margin-right: .15rem;
+  }
+  .active-summary .chip {
+    max-width: min(100%, 22rem);
+  }
+  .active-summary .chip .t,
+  .active-summary .chip {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .active-summary .chip .x {
+    margin-left: .2rem; opacity: .7; font-weight: 650;
+  }
+  .active-summary .chip.on:hover .x { opacity: 1; }
 
   /* ---------- 面包屑 ---------- */
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; color: var(--muted); font-size: .86rem; }
@@ -302,6 +337,7 @@
   }
   .card:hover { transform: translateY(-3px); }
   .poster {
+    --h: 210;
     position: relative; aspect-ratio: 2 / 3; border-radius: var(--radius-sm);
     overflow: hidden; background: var(--surface-2);
     border: 1px solid var(--line-soft);
@@ -319,10 +355,27 @@
   }
   .ph {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    font-size: 2.1rem; font-weight: 650; color: var(--muted);
-    background: linear-gradient(140deg, var(--surface-2), var(--bg-soft));
+    color: #f4efe6;
+    background:
+      radial-gradient(120% 80% at 18% 0%, hsl(var(--h) 42% 42% / .5), transparent 56%),
+      radial-gradient(90% 70% at 110% 110%, hsl(calc(var(--h) + 36) 38% 20% / .65), transparent 52%),
+      linear-gradient(160deg, hsl(var(--h) 26% 24%), hsl(calc(var(--h) + 24) 20% 12%) 68%, #101318);
   }
-  .ph.err { font-size: .8rem; color: var(--muted); }
+  .ph::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 1px, transparent 1px 4px);
+  }
+  .ph-reel {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 13%;
+    background:
+      repeating-linear-gradient(180deg,
+        rgba(0,0,0,.28) 0 6px,
+        rgba(255,255,255,.14) 6px 10px,
+        rgba(0,0,0,.28) 10px 16px);
+    box-shadow: inset -1px 0 0 rgba(255,255,255,.08);
+  }
 
   /* 图片未就绪时的骨架微光 */
   .poster .skel {
@@ -424,6 +477,10 @@
   .share .surl { font-size: .9rem; word-break: break-all; margin-top: .25rem; color: var(--text); }
   .share .acts { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
 
+  .rel { margin-top: .7rem; }
+  .rel .path { margin: .25rem 0 .45rem; }
+  .rel .btn { margin-top: .1rem; }
+
   .pwd {
     display: inline-flex; align-items: center; gap: .5rem; margin-top: .7rem;
     padding: .4rem .7rem; border: 1px dashed var(--line);
@@ -517,6 +574,7 @@
     padding: .65rem .9rem; border-radius: var(--radius);
     border: 1px solid var(--line); background: var(--surface); font-size: .88rem;
   }
+  .banner[hidden] { display: none; }
   .banner.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
   .banner.err { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
   .spinner {
@@ -547,7 +605,7 @@
   @media (max-width: 760px) {
     .wrap { padding: 0 .8rem 3rem; }
     .top-inner { padding: .55rem .8rem; gap: .45rem; }
-    .brand span.txt { display: none; }
+    .brand-sub { display: none; }
     .detail { grid-template-columns: 1fr; gap: 1.1rem; }
     .detail .poster { max-width: 190px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .9rem .6rem; }

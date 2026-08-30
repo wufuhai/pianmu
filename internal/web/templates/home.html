@@ -6,6 +6,27 @@
 
 {{define "gearicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>{{end}}
 
+{{define "homeicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4l8 7.2"/><path d="M6.6 10.4V20h10.8V10.4"/><path d="M10 20v-5.6h4V20"/></svg>{{end}}
+
+{{define "topstart"}}
+<a class="brand" href="/" title="片目 · 回首页" aria-label="片目，回首页">
+  {{template "homeicon"}}
+  <span class="brand-text">
+    <span class="brand-name">片目</span>
+    <span class="brand-sub">局域网影视目录</span>
+  </span>
+</a>
+{{end}}
+
+{{define "topactions"}}
+<div class="top-actions">
+  <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
+    {{template "sunicon"}}{{template "moonicon"}}
+  </button>
+  {{template "managepanel" .}}
+</div>
+{{end}}
+
 {{define "managepanel"}}
 {{if .CanManage}}
 <div class="manage">
@@ -45,26 +66,36 @@
 {{end}}
 {{end}}
 
+{{define "excludebtn"}}
+{{if .CanExclude}}
+  {{if .AlreadyExcluded}}
+  <a class="btn" href="/excludes" title="这条已在排除前缀下">已排除</a>
+  {{else}}
+  <button type="button" class="btn danger" data-exclude-open data-id="{{.Item.ID}}" data-scope="folder" data-prefix="{{.FolderPrefix}}" title="排除这个文件夹，搜索不再出现">排除</button>
+  {{end}}
+{{end}}
+{{end}}
+
 <!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   {{if .Searching}}
-    <title>{{.Query}} · 搜索 · pianmu</title>
+    <title>{{.Query}} · 搜索 · 片目</title>
   {{else if .Browsing}}
-    <title>{{if .Cat}}{{categoryLabel .Cat}} · {{end}}{{if .Dir}}{{.Dir}} · {{end}}pianmu</title>
+    <title>{{if .Cat}}{{categoryLabel .Cat}} · {{end}}{{if .Dir}}{{.Dir}} · {{end}}片目</title>
   {{else}}
-    <title>pianmu · 局域网影视目录</title>
+    <title>片目 · 局域网影视目录</title>
   {{end}}
-  <meta name="description" content="局域网影视目录检索：拉社区目录、本地搜索、给出官方分享地址。不转存、不下载。">
+  <meta name="description" content="片目：局域网影视目录。拉社区目录、本地搜索、给出官方分享地址。不转存、不下载。">
   {{template "libcss"}}
   {{template "libjshead"}}
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
+      {{template "topstart"}}
 
       {{if or .Searching .Browsing}}
       <form class="search" action="/" method="get">
@@ -77,10 +108,7 @@
       </form>
       {{end}}
 
-      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
-        {{template "sunicon"}}{{template "moonicon"}}
-      </button>
-      {{template "managepanel" .}}
+      {{template "topactions" .}}
     </div>
   </header>
 
@@ -97,6 +125,30 @@
           {{if eq $i (sub (len $.Crumbs) 1)}}<span class="cur">{{$c.Name}}</span>{{else}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}
         {{end}}
       </nav>
+
+      <div class="active-summary" aria-label="当前筛选">
+        <span class="as-label">已选</span>
+        {{if .Cat}}
+        <a class="chip on" href="/" title="去掉分类">分类 · {{categoryLabel .Cat}} <span class="x" aria-hidden="true">×</span></a>
+        {{end}}
+        {{if .Dir}}
+        <a class="chip on" href="{{browseURL .Cat "" .Src .Min .Qual "" 1}}" title="回到分类根目录">目录 · {{.Dir}} <span class="x" aria-hidden="true">×</span></a>
+        {{end}}
+        {{if .Src}}
+        <a class="chip on" href="{{browseURL .Cat .Dir "" .Min .Qual "" 1}}" title="改为全部来源">来源 · {{sourceLabel .Src}} <span class="x" aria-hidden="true">×</span></a>
+        {{else}}
+        <span class="chip">来源 · 全部</span>
+        {{end}}
+        {{if .Min}}
+        <a class="chip on" href="{{browseURL .Cat .Dir .Src "" .Qual "" 1}}" title="取消评分筛选">评分 · {{.Min}} 分以上 <span class="x" aria-hidden="true">×</span></a>
+        {{end}}
+        {{if .Qual}}
+        <a class="chip on" href="{{browseURL .Cat .Dir .Src .Min "" "" 1}}" title="取消画质筛选">画质 · {{qualityLabel .Qual}} <span class="x" aria-hidden="true">×</span></a>
+        {{end}}
+        {{if or .Dir .Min .Qual (ne .Src "aliyun")}}
+        <a class="chip" href="{{browseURL .Cat "" "aliyun" "" "" "" 1}}">清除筛选</a>
+        {{end}}
+      </div>
 
       <div class="filters">
         <div class="fgroup">
@@ -234,8 +286,9 @@
 
       {{/* ---------- 首页：搜索 + 分类导航 + 高分推荐 ---------- */}}
       <section class="hero">
-        <h1>在 {{nf .Count}} 条目录里找片</h1>
-        <p>局域网影视目录检索。搜到之后给出官方分享地址和提取码，转存仍然手点阿里云客户端。</p>
+        <p class="hero-kicker">pianmu</p>
+        <h1>片目</h1>
+        <p>局域网影视目录。在 {{nf .Count}} 条里检索，给出官方分享地址和提取码。不转存、不下载。</p>
         <form class="search" action="/" method="get">
           <div class="search-field">
             {{template "searchicon"}}
@@ -278,7 +331,7 @@
       {{template "cards" dict "Items" .Picks "Q" .Q}}
 
       <p class="foot">
-        快捷键：<kbd>/</kbd> 聚焦搜索。pianmu 只做检索，不转存、不下载，也不会读取你的网盘凭据。
+        快捷键：<kbd>/</kbd> 聚焦搜索。片目只做检索，不转存、不下载，也不会读取你的网盘凭据。
         {{if .CanExclude}}
           <a href="/excludes">已排除{{if .ExcludeN}} {{.ExcludeN}} 条路径{{end}}</a>
         {{end}}

@@ -31,10 +31,12 @@ func (s *Server) excludes(w http.ResponseWriter, r *http.Request) {
 		}
 		views = append(views, v)
 	}
-	s.render(w, "excludes.html", map[string]any{
+	data := map[string]any{
 		"Excludes":   views,
 		"CanExclude": true,
-	})
+	}
+	mergeView(data, s.manageView(r))
+	s.render(w, "excludes.html", data)
 }
 
 func (s *Server) excludePost(w http.ResponseWriter, r *http.Request) {

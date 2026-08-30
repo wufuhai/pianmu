@@ -70,6 +70,9 @@ func itemScore(it Item) int {
 	if it.Poster != "" {
 		score += 3
 	}
+	if DailyUpdatePath(it.Path) {
+		score += 20
+	}
 	return score
 }
 

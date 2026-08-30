@@ -85,7 +85,6 @@
         };
         img.onerror = function () {
           el.classList.add("err");
-          el.textContent = "无海报";
           active--;
           pump();
         };
@@ -122,10 +121,6 @@
       }
       function ok() { img.classList.add("loaded"); settle(); }
       function bad() {
-        var ph = document.createElement("span");
-        ph.className = "ph err";
-        ph.textContent = "无海报";
-        box.appendChild(ph);
         img.remove();
         settle();
       }

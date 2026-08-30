@@ -397,6 +397,71 @@ func TestExcludeFiltersSearchBrowsePicks(t *testing.T) {
 	}
 }
 
+func TestListPicksBoostsDailyUpdate(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/经典/老王别姬", Title: "霸王别姬", DoubanID: "1", Rating: "9.6", Poster: "https://img9.doubanio.com/p1.webp", Source: "aliyun"},
+		{Category: "daily", Path: "./每日更新/电影/新片A", Title: "新片A", DoubanID: "2", Rating: "8.7", Poster: "https://img9.doubanio.com/p2.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/其他/普通高分", Title: "普通高分", DoubanID: "3", Rating: "9.0", Poster: "https://img9.doubanio.com/p3.webp", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	picks, err := st.ListPicks(10)
+	if err != nil || len(picks) < 2 {
+		t.Fatalf("picks=%+v err=%v", picks, err)
+	}
+	// 8.7+1.0=9.7 > 9.6，每日更新应压过同级老片。
+	if !strings.Contains(picks[0].Path, "每日更新") {
+		t.Fatalf("want daily-update first, got %+v", picks)
+	}
+	if !DailyUpdatePath("./每日更新/六大合集/某部") || DailyUpdatePath("./电影/某部") {
+		t.Fatal("DailyUpdatePath")
+	}
+}
+
+func TestListPicksDropsSameShareAsExclude(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/4K REMUX/霸王别姬", Title: "霸王别姬", DoubanID: "1", Rating: "9.5", Poster: "https://img9.doubanio.com/p1.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./动漫/国漫/动漫系列/猫和老鼠", Title: "猫和老鼠", DoubanID: "2", Rating: "9.8", Poster: "https://img9.doubanio.com/p2.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/中国/有效/活着", Title: "活着", DoubanID: "3", Rating: "9.2", Poster: "https://img9.doubanio.com/p3.webp", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceShares([]Share{
+		{MountPath: "/", Driver: "AliyundriveShare", ShareID: "wtT3hMC4vti", RootFolderID: "deadfolder"},
+		{MountPath: "/电影/中国", Driver: "AliyundriveShare", ShareID: "goodshare"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddExclude(Exclude{ShareID: "wtT3hMC4vti", PathPrefix: "/电影/4K REMUX", Note: "文件夹"}); err != nil {
+		t.Fatal(err)
+	}
+	picks, err := st.ListPicks(40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range picks {
+		if strings.Contains(it.Path, "猫和老鼠") || strings.Contains(it.Path, "霸王别姬") {
+			t.Fatalf("same dead share still recommended: %+v", it)
+		}
+		if !strings.Contains(it.Path, "活着") {
+			t.Fatalf("expected surviving pick, got %+v", it)
+		}
+	}
+	if len(picks) != 1 {
+		t.Fatalf("picks=%+v", picks)
+	}
+}
+
 func TestSameTitle(t *testing.T) {
 	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {

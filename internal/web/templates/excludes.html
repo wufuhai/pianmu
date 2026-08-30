@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>已排除的路径 · pianmu</title>
+  <title>已排除的路径 · 片目</title>
   <meta name="description" content="局域网内排除无效分享路径，搜索和浏览不再出现。">
   {{template "libcss"}}
   {{template "libjshead"}}
@@ -11,18 +11,15 @@
 <body>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
+      {{template "topstart"}}
       <form class="search" action="/" method="get">
         <div class="search-field">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          {{template "searchicon"}}
           <input type="search" name="q" placeholder="搜片名">
           <button class="clear-btn" type="button" aria-label="清空">&times;</button>
         </div>
       </form>
-      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
-        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
-        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.4A8.5 8.5 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
-      </button>
+      {{template "topactions" .}}
     </div>
   </header>
 

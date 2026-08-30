@@ -3,27 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Item.Title}} · pianmu</title>
-  <meta name="description" content="{{.Item.Title}} · 社区目录条目。pianmu 只给官方分享地址，不转存、不下载。">
+  <title>{{.Item.Title}} · 片目</title>
+  <meta name="description" content="{{.Item.Title}} · 片目只给官方分享地址，不转存、不下载。">
   {{template "libcss"}}
   {{template "libjshead"}}
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
+      {{template "topstart"}}
       <form class="search" action="/" method="get">
         <div class="search-field">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          {{template "searchicon"}}
           <input type="search" name="q" placeholder="搜片名">
           <button class="clear-btn" type="button" aria-label="清空">&times;</button>
         </div>
       </form>
-      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
-        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
-        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.4A8.5 8.5 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
-      </button>
-      {{template "managepanel" .}}
+      {{template "topactions" .}}
     </div>
   </header>
 
@@ -40,12 +36,12 @@
     </p>
 
     <div class="detail">
-      <div class="poster">
+      <div class="poster" style="--h:{{catAccent .Item.Title}}">
+        <span class="ph" aria-hidden="true">
+          <span class="ph-reel"></span>
+        </span>
         {{if .Item.Poster}}
-          <span class="skel" aria-hidden="true"></span>
           <img src="{{.Item.Poster}}" alt="{{.Item.Title}}" referrerpolicy="no-referrer">
-        {{else}}
-          <span class="ph" aria-hidden="true">{{initial .Item.Title}}</span>
         {{end}}
       </div>
 
@@ -71,11 +67,22 @@
             <button class="btn" type="button" data-copy="{{.Share.SharePwd}}">复制</button>
           </div>
           {{end}}
+          {{if .Share.RelPath}}
+          <div class="rel">
+            <div class="stitle">打开后按此路径往下找</div>
+            <div class="path">{{.Share.RelPath}}</div>
+            <button class="btn" type="button" data-copy="{{.Share.RelPath}}">复制相对路径</button>
+          </div>
+          {{else}}
+          <p class="hint">这部就在分享根目录。</p>
+          {{end}}
           <div class="acts">
-            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener">打开分享</a>
+            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener" title="打开挂载文件夹，再按相对路径往下找">打开分享</a>
             <button class="btn" type="button" data-copy="{{.Share.URL}}">复制链接</button>
             {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
+            {{template "excludebtn" .}}
           </div>
+          <p class="hint">社区索引没有单部 file_id，官方分享只能开到挂载文件夹，不能直接跳到这一部。打开后按上面的相对路径一层层点进去。</p>
           <p class="hint">转存请手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会负责落盘。</p>
         </div>
         {{else}}
@@ -86,50 +93,8 @@
           <div class="acts">
             {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
             <a class="btn" href="/?q={{.Item.Title}}">按片名再搜一次</a>
+            {{template "excludebtn" .}}
           </div>
-        </div>
-        {{end}}
-
-        {{if .CanExclude}}
-        <div class="exclude">
-          <div class="stitle">排除无效路径</div>
-          {{if .AlreadyExcluded}}
-          <p class="hint">这条已经落在排除前缀下，搜索和浏览不会再出现。</p>
-          <div class="acts"><a class="btn" href="/excludes">查看已排除</a></div>
-          {{else}}
-          <p class="hint">排除按社区索引的<strong>目录相对路径前缀</strong>生效（条目 path / 挂载 mount_path），不是按分享 URL。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享。点按钮后可改路径再确认。</p>
-          <div class="pref">文件夹 {{.FolderPrefix}}</div>
-          {{if .MountPrefix}}<div class="pref">整挂载 {{.MountPrefix}}</div>{{end}}
-          <div class="acts">
-            <button type="button" class="btn primary" data-exclude-open data-id="{{.Item.ID}}" data-scope="folder" data-prefix="{{.FolderPrefix}}">排除这个文件夹</button>
-            {{if .MountPrefix}}
-            <button type="button" class="btn" data-exclude-open data-id="{{.Item.ID}}" data-scope="mount" data-prefix="{{.MountPrefix}}">排除整个挂载</button>
-            {{end}}
-          </div>
-          <p class="hint"><a href="/excludes">已排除列表</a></p>
-          <noscript>
-            <form class="exclude-form" action="/exclude" method="post">
-              <input type="hidden" name="action" value="add">
-              <input type="hidden" name="id" value="{{.Item.ID}}">
-              <input type="hidden" name="scope" value="folder">
-              <label>要排除的目录路径
-                <input type="text" name="path_prefix" value="{{.FolderPrefix}}" required autocomplete="off" spellcheck="false">
-              </label>
-              <button class="btn primary" type="submit">确认排除这个文件夹</button>
-            </form>
-            {{if .MountPrefix}}
-            <form class="exclude-form" action="/exclude" method="post">
-              <input type="hidden" name="action" value="add">
-              <input type="hidden" name="id" value="{{.Item.ID}}">
-              <input type="hidden" name="scope" value="mount">
-              <label>要排除的目录路径
-                <input type="text" name="path_prefix" value="{{.MountPrefix}}" required autocomplete="off" spellcheck="false">
-              </label>
-              <button class="btn" type="submit">确认排除整个挂载</button>
-            </form>
-            {{end}}
-          </noscript>
-          {{end}}
         </div>
         {{end}}
 

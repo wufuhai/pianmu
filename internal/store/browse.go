@@ -142,7 +142,14 @@ func DefaultSource(category string) string {
 	}
 }
 
+// DailyUpdatePath 判断是否落在社区「每日更新」目录下，首页推荐会加权。
+func DailyUpdatePath(itemPath string) bool {
+	p := NormalizePath(itemPath)
+	return strings.Contains(p, "/每日更新")
+}
+
 // ListPicks 取高分且有海报的条目。上限放宽是因为首页会按片合并去重后再截取。
+// 「每日更新」路径加权约 +1.0 分，避免整墙都是老片，也不至于淹没真正的高分。
 func (s *Store) ListPicks(limit int) ([]Item, error) {
 	if limit <= 0 || limit > 400 {
 		limit = 40
@@ -153,16 +160,32 @@ func (s *Store) ListPicks(limit int) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
+	fetch := limit
+	if ids, err := s.ExcludeShareIDs(); err == nil && len(ids) > 0 {
+		fetch = 400
+	}
 	rows, err := s.db.Query(`
 SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
 FROM items
 WHERE `+where+`
-ORDER BY CAST(rating AS REAL) DESC
-LIMIT ?`, append(args, limit)...)
+ORDER BY (CAST(rating AS REAL) + CASE WHEN instr(path, '每日更新') > 0 THEN 1.0 ELSE 0 END) DESC,
+         CAST(rating AS REAL) DESC
+LIMIT ?`, append(args, fetch)...)
 	if err != nil {
 		return nil, err
 	}
-	return scanItems(rows)
+	items, err := scanItems(rows)
+	if err != nil {
+		return nil, err
+	}
+	items, err = s.dropExcludedShares(items)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
 }
 
 // BrowseCount 只取条数，用来决定能不能整批拉回来合并。
