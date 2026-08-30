@@ -1,17 +1,20 @@
 {{define "cards"}}
 <div class="grid">
-{{range .}}
-  <a class="card" href="/item?id={{.ID}}">
+{{range .Items}}
+  <a class="card" href="{{itemURL .ID $.Q.Cat $.Q.Dir $.Q.Src $.Q.Min $.Q.Qual $.Q.Q $.Q.Page}}" title="{{.Title}}">
     <div class="poster">
-      <span class="ph"{{if .Poster}} data-poster="{{.Poster}}"{{end}}>{{initial .Title}}</span>
+      {{if .Poster}}
+        <span class="ph" data-poster="{{.Poster}}" aria-hidden="true">{{initial .Title}}</span>
+      {{else}}
+        <span class="ph" aria-hidden="true">{{initial .Title}}</span>
+      {{end}}
       {{if validRating .Rating}}<span class="badge rating">{{.Rating}}</span>{{end}}
       {{$q := quality .Path}}{{if $q}}<span class="badge q">{{$q}}</span>{{end}}
+      {{if ne .Source "aliyun"}}<span class="badge src {{srcClass .Source}}">{{sourceLabel .Source}}</span>{{end}}
     </div>
     <div class="name">{{.Title}}</div>
-    <div class="sub">{{sourceLabel .Source}}{{if .Year}} · {{.Year}}{{end}}{{if .Category}} · {{categoryLabel .Category}}{{end}}</div>
+    <div class="sub">{{categoryLabel .Category}}{{if .Year}} · {{.Year}}{{end}}</div>
   </a>
-{{else}}
-  <p class="meta">没有匹配</p>
 {{end}}
 </div>
 {{end}}

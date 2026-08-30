@@ -141,3 +141,288 @@ func TestBrowseFoldersAndFilter(t *testing.T) {
 		t.Fatalf("subfolders=%+v", folders)
 	}
 }
+
+func TestBrowseQualityFilter(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/Foo.2019.2160p.mkv", Title: "Foo", Rating: "8.0", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/Bar.1080p.mkv", Title: "Bar", Rating: "8.1", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/Baz.720p.mkv", Title: "Baz", Rating: "8.2", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, items, total, err := st.Browse(BrowseOpts{Category: "movie", Quality: "4k", Page: 1, Limit: 20})
+	if err != nil || total != 1 || len(items) != 1 || items[0].Title != "Foo" {
+		t.Fatalf("4k total=%d items=%+v err=%v", total, items, err)
+	}
+	_, items, total, err = st.Browse(BrowseOpts{Category: "movie", Quality: "1080p", Page: 1, Limit: 20})
+	if err != nil || total != 1 || items[0].Title != "Bar" {
+		t.Fatalf("1080p total=%d items=%+v err=%v", total, items, err)
+	}
+}
+
+func TestSearchPageAndCount(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/某部.2160p.mkv", Title: "某部", Rating: "8.0", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/某部续.1080p.mkv", Title: "某部续", Rating: "7.5", Source: "aliyun"},
+		{Category: "115", Path: "./🏷️我的115分享/某部.mkv", Title: "某部", Rating: "9.0", Source: "115"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.SearchCount("某部")
+	if err != nil || n != 3 {
+		t.Fatalf("count=%d err=%v", n, err)
+	}
+	page, err := st.SearchPage("某部", 1, 1)
+	if err != nil || len(page) != 1 {
+		t.Fatalf("page=%+v err=%v", page, err)
+	}
+	all, err := st.Search("某部", 10)
+	if err != nil || len(all) != 3 || all[1].ID != page[0].ID {
+		t.Fatalf("order mismatch all=%+v page=%+v", all, page)
+	}
+}
+
+func TestGroupItemsKeepsSources(t *testing.T) {
+	items := []Item{
+		{ID: 1, Title: "某部", DoubanID: "1291546", Source: "115", Path: "./115/某部.1080p.mkv", Rating: "9.6"},
+		{ID: 2, Title: "某部", DoubanID: "1291546", Source: "aliyun", Path: "./电影/某部.2160p.mkv", Rating: "9.6"},
+		{ID: 3, Title: "另一部", Year: "2019", Source: "aliyun", Path: "./电影/另一部.mkv"},
+		{ID: 4, Title: "另一部", Year: "2024", Source: "aliyun", Path: "./电影/另一部2.mkv"},
+	}
+	got := GroupItems(items)
+	if len(got) != 3 {
+		t.Fatalf("groups=%d", len(got))
+	}
+	if got[0].Primary.Source != "aliyun" || got[0].Primary.ID != 2 {
+		t.Fatalf("primary %+v", got[0].Primary)
+	}
+	if len(got[0].Alts) != 1 || got[0].Alts[0].Source != "115" {
+		t.Fatalf("alts %+v", got[0].Alts)
+	}
+	if got[1].Primary.Year != "2019" || got[2].Primary.Year != "2024" {
+		t.Fatalf("years should stay split: %+v", got)
+	}
+}
+
+func TestPathCoveredByPrefix(t *testing.T) {
+	if !PathCoveredByPrefix("./电影/无效分享/测试/某部.mkv", "/电影/无效分享") {
+		t.Fatal("child should match")
+	}
+	if !PathCoveredByPrefix("/电影/无效分享", "/电影/无效分享") {
+		t.Fatal("exact should match")
+	}
+	if PathCoveredByPrefix("./电影/有效分享/某部.mkv", "/电影/无效分享") {
+		t.Fatal("sibling should not match")
+	}
+	if PathCoveredByPrefix("./电影/无效分享2/某部.mkv", "/电影/无效分享") {
+		t.Fatal("prefix must not swallow a longer sibling name")
+	}
+	if PathCoveredByPrefix("./电影/某部.mkv", "/") {
+		t.Fatal("root prefix is ignored")
+	}
+}
+
+func TestValidateExcludePrefix(t *testing.T) {
+	mount := "/电影/无效分享"
+	sug := "/电影/无效分享/测试"
+
+	got, err := ValidateExcludePrefix("/电影/无效分享/测试", mount, sug)
+	if err != nil || got != sug {
+		t.Fatalf("self %q err=%v", got, err)
+	}
+	got, err = ValidateExcludePrefix("电影/无效分享", mount, sug)
+	if err != nil || got != mount {
+		t.Fatalf("mount via relative %q err=%v", got, err)
+	}
+	got, err = ValidateExcludePrefix("/电影/无效分享/测试/更深", mount, sug)
+	if err != nil || got != "/电影/无效分享/测试/更深" {
+		t.Fatalf("child %q err=%v", got, err)
+	}
+	if _, err := ValidateExcludePrefix("/", mount, sug); err == nil {
+		t.Fatal("root should fail")
+	}
+	if _, err := ValidateExcludePrefix("  ", mount, sug); err == nil {
+		t.Fatal("empty should fail")
+	}
+	if _, err := ValidateExcludePrefix("/电影", mount, sug); err == nil {
+		t.Fatal("above mount should fail")
+	}
+	if _, err := ValidateExcludePrefix("/电影/有效分享", mount, sug); err == nil {
+		t.Fatal("sibling mount should fail")
+	}
+	got, err = ValidateExcludePrefix("/电影", "", sug)
+	if err != nil || got != "/电影" {
+		t.Fatalf("no-mount ancestor %q err=%v", got, err)
+	}
+	if _, err := ValidateExcludePrefix("/别的", "", sug); err == nil {
+		t.Fatal("unrelated without mount should fail")
+	}
+}
+
+func TestUpdateExcludePrefix(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.AddExclude(Exclude{PathPrefix: "/电影/无效分享/测试", Note: "文件夹"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddExclude(Exclude{PathPrefix: "/电影/另一条", Note: "其它"}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := st.ListExcludes()
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list %+v err=%v", list, err)
+	}
+	var id int64
+	for _, e := range list {
+		if e.PathPrefix == "/电影/无效分享/测试" {
+			id = e.ID
+		}
+	}
+	if err := st.UpdateExcludePrefix(id, "/电影/无效分享"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.GetExclude(id)
+	if err != nil || got.PathPrefix != "/电影/无效分享" {
+		t.Fatalf("updated %+v err=%v", got, err)
+	}
+	if err := st.UpdateExcludePrefix(id, "/"); err == nil {
+		t.Fatal("root update should fail")
+	}
+	if err := st.UpdateExcludePrefix(id, "/电影/另一条"); err == nil {
+		t.Fatal("duplicate update should fail")
+	}
+}
+
+func TestFolderExcludePrefix(t *testing.T) {
+	got := FolderExcludePrefix("./电影/无效分享/测试/某部.mkv", "/电影/无效分享")
+	if got != "/电影/无效分享/测试" {
+		t.Fatalf("folder %s", got)
+	}
+	got = FolderExcludePrefix("./电影/无效分享/某部.mkv", "/电影/无效分享")
+	if got != "/电影/无效分享" {
+		t.Fatalf("parent is mount %s", got)
+	}
+	if MountExcludePrefix("/电影/无效分享") != "/电影/无效分享" {
+		t.Fatal("mount")
+	}
+	if MountExcludePrefix("/") != "" {
+		t.Fatal("root mount rejected")
+	}
+}
+
+func TestExcludeFiltersSearchBrowsePicks(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/无效分享/测试/某部.mkv", Title: "某部", Rating: "9.1", Poster: "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p1.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/无效分享/另一部.mkv", Title: "另一部", Rating: "8.2", Poster: "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/有效分享/某部.mkv", Title: "某部", Rating: "8.5", Poster: "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p3.webp", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceShares([]Share{
+		{MountPath: "/电影/无效分享", Driver: "AliyundriveShare", ShareID: "wtT3hMC4vti", RootFolderID: "6884e97ae2ff249cc28e49e18826118c5067ab4f"},
+		{MountPath: "/电影/有效分享", Driver: "AliyundriveShare", ShareID: "good"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := st.Search("某部", 10)
+	if err != nil || len(got) != 2 {
+		t.Fatalf("before exclude len=%d err=%v", len(got), err)
+	}
+
+	folder := FolderExcludePrefix("./电影/无效分享/测试/某部.mkv", "/电影/无效分享")
+	if err := st.AddExclude(Exclude{ShareID: "wtT3hMC4vti", PathPrefix: folder, Note: "文件夹"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.Search("某部", 10)
+	if err != nil || len(got) != 1 || !strings.Contains(got[0].Path, "有效分享") {
+		t.Fatalf("after folder exclude %+v err=%v", got, err)
+	}
+	n, err := st.SearchCount("某部")
+	if err != nil || n != 1 {
+		t.Fatalf("count=%d err=%v", n, err)
+	}
+	_, items, total, err := st.Browse(BrowseOpts{Category: "movie", Source: "aliyun", Page: 1, Limit: 20})
+	if err != nil || total != 2 {
+		t.Fatalf("browse after folder total=%d items=%d err=%v", total, len(items), err)
+	}
+
+	if err := st.AddExclude(Exclude{ShareID: "wtT3hMC4vti", PathPrefix: MountExcludePrefix("/电影/无效分享"), Note: "整挂载"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.Search("某部", 10)
+	if err != nil || len(got) != 1 || !strings.Contains(got[0].Path, "有效分享") {
+		t.Fatalf("after mount exclude %+v err=%v", got, err)
+	}
+	_, items, total, err = st.Browse(BrowseOpts{Category: "movie", Source: "aliyun", Page: 1, Limit: 20})
+	if err != nil || total != 1 || len(items) != 1 || !strings.Contains(items[0].Path, "有效分享") {
+		t.Fatalf("browse after mount total=%d items=%+v err=%v", total, items, err)
+	}
+	picks, err := st.ListPicks(40)
+	if err != nil || len(picks) != 1 || !strings.Contains(picks[0].Path, "有效分享") {
+		t.Fatalf("picks %+v err=%v", picks, err)
+	}
+
+	list, err := st.ListExcludes()
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list=%+v err=%v", list, err)
+	}
+	if err := st.RemoveExclude(list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveExclude(list[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	n, err = st.SearchCount("某部")
+	if err != nil || n != 2 {
+		t.Fatalf("after undo count=%d err=%v", n, err)
+	}
+}
+
+func TestSameTitle(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/某部.mkv", Title: "某部", DoubanID: "1291546", Rating: "9.6", Source: "aliyun"},
+		{Category: "115", Path: "./115/某部.mkv", Title: "某部", DoubanID: "1291546", Rating: "9.6", Source: "115"},
+		{Category: "movie", Path: "./电影/别的.mkv", Title: "别的", DoubanID: "1", Rating: "8.0", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	all, err := st.Search("某部", 10)
+	if err != nil || len(all) < 1 {
+		t.Fatalf("seed search: %v", err)
+	}
+	var aliyun Item
+	for _, it := range all {
+		if it.Source == "aliyun" {
+			aliyun = it
+			break
+		}
+	}
+	same, err := st.SameTitle(aliyun, 8)
+	if err != nil || len(same) != 1 || same[0].Source != "115" {
+		t.Fatalf("same=%+v err=%v", same, err)
+	}
+}

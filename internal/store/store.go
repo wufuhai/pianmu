@@ -84,7 +84,10 @@ UPDATE items SET source = '115' WHERE source = 'aliyun' AND (category = '115' OR
 UPDATE items SET source = 'pikpak' WHERE source = 'aliyun' AND (lower(category) = 'pikpak' OR path LIKE '%PikPak%' OR path LIKE '%pikpak%');
 UPDATE items SET source = 'quark' WHERE source = 'aliyun' AND (lower(category) = 'quark' OR path LIKE '%夸克%' OR lower(path) LIKE '%quark%');
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.migrateExcludes()
 }
 
 func (s *Store) Meta(key string) (string, error) {
@@ -134,6 +137,18 @@ func (s *Store) Count() (int, error) {
 	return n, err
 }
 
+const searchOrder = `ORDER BY CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
+         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC`
+
+// MaxFetch 是单次查询允许拉回的最大条数。
+// 放宽是为了支持「整批拉回来按片合并」——索引里同一部片常有十几个版本。
+const MaxFetch = 20000
+
+func searchWhere(q string) (string, []any) {
+	like := "%" + q + "%"
+	return "(title LIKE ? OR path LIKE ?)", []any{like, like}
+}
+
 func (s *Store) Search(q string, limit int) ([]Item, error) {
 	q = strings.TrimSpace(q)
 	if limit <= 0 || limit > 200 {
@@ -142,14 +157,62 @@ func (s *Store) Search(q string, limit int) ([]Item, error) {
 	if q == "" {
 		return []Item{}, nil
 	}
-	like := "%" + q + "%"
+	where, args := searchWhere(q)
+	where, args, err := s.withExclude(where, args)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Query(`
 SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
 FROM items
-WHERE title LIKE ? OR path LIKE ?
-ORDER BY CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
-         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC
-LIMIT ?`, like, like, limit)
+WHERE `+where+`
+`+searchOrder+`
+LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, err
+	}
+	return scanItems(rows)
+}
+
+// SearchCount 返回搜索命中的总数，用于告诉用户结果是否被截断。
+func (s *Store) SearchCount(q string) (int, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return 0, nil
+	}
+	where, args := searchWhere(q)
+	where, args, err := s.withExclude(where, args)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	err = s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE `+where, args...).Scan(&n)
+	return n, err
+}
+
+// SearchPage 按与 Search 相同的排序取一页，列表翻页和条目页前后条共用。
+func (s *Store) SearchPage(q string, offset, limit int) ([]Item, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return []Item{}, nil
+	}
+	if limit <= 0 || limit > MaxFetch {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	where, args := searchWhere(q)
+	where, args, err := s.withExclude(where, args)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Query(`
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
+FROM items
+WHERE `+where+`
+`+searchOrder+`
+LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +228,42 @@ FROM items WHERE id = ?`, id).Scan(&it.ID, &it.Category, &it.Path, &it.Title, &i
 		return it, fmt.Errorf("get item: %w", err)
 	}
 	return it, nil
+}
+
+// SameTitle 列出同豆瓣 ID 或同名同年的其它条目，详情页用来保留不同来源。
+func (s *Store) SameTitle(it Item, limit int) ([]Item, error) {
+	if limit <= 0 || limit > 20 {
+		limit = 8
+	}
+	var rows *sql.Rows
+	var err error
+	if id := strings.TrimSpace(it.DoubanID); id != "" && id != "0" {
+		where, args, werr := s.withExclude("id != ? AND douban_id = ?", []any{it.ID, id})
+		if werr != nil {
+			return nil, werr
+		}
+		rows, err = s.db.Query(`
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
+FROM items
+WHERE `+where+`
+`+searchOrder+`
+LIMIT ?`, append(args, limit)...)
+	} else {
+		where, args, werr := s.withExclude("id != ? AND title = ? AND COALESCE(year, '') = ?", []any{it.ID, it.Title, strings.TrimSpace(it.Year)})
+		if werr != nil {
+			return nil, werr
+		}
+		rows, err = s.db.Query(`
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
+FROM items
+WHERE `+where+`
+`+searchOrder+`
+LIMIT ?`, append(args, limit)...)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return scanItems(rows)
 }
 
 type Share struct {

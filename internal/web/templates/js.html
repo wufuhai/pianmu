@@ -1,0 +1,374 @@
+{{define "libjshead"}}
+<script>
+  // 在首屏绘制前套用主题，避免闪一下白底。
+  (function () {
+    try {
+      var t = localStorage.getItem("pm-theme");
+      if (t === "light" || t === "dark") {
+        document.documentElement.setAttribute("data-theme", t);
+      }
+    } catch (e) { }
+  })();
+</script>
+{{end}}
+
+{{define "libjs"}}
+<script>
+  (function () {
+    "use strict";
+    var root = document.documentElement;
+
+    function toast(msg) {
+      var t = document.getElementById("toast");
+      if (!t) { return; }
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+    }
+
+    /* ---------- 主题 ---------- */
+    var themeBtn = document.getElementById("theme-btn");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", function () {
+        var cur = root.getAttribute("data-theme");
+        if (!cur) {
+          cur = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+        var next = cur === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        try { localStorage.setItem("pm-theme", next); } catch (e) { }
+        themeBtn.setAttribute("title", next === "dark" ? "切换到亮色" : "切换到暗色");
+      });
+    }
+
+    /* ---------- 搜索框清除 ---------- */
+    var fields = document.querySelectorAll(".search");
+    Array.prototype.forEach.call(fields, function (f) {
+      var input = f.querySelector("input");
+      var clear = f.querySelector(".clear-btn");
+      if (!input || !clear) { return; }
+      function sync() {
+        if (input.value) { f.classList.add("has-value"); }
+        else { f.classList.remove("has-value"); }
+      }
+      sync();
+      input.addEventListener("input", sync);
+      clear.addEventListener("click", function () {
+        input.value = "";
+        sync();
+        if (input.form) { input.form.submit(); }
+        else { input.focus(); }
+      });
+    });
+
+    /* ---------- 列表海报：进视野才加载，并发约 4 ---------- */
+    var lazies = document.querySelectorAll(".poster [data-poster]");
+    if (lazies.length) {
+      var MAX = 4;
+      var active = 0;
+      var queue = [];
+
+      function loadOne(el) {
+        var url = el.getAttribute("data-poster");
+        el.removeAttribute("data-poster");
+        active++;
+        var img = new Image();
+        img.alt = "";
+        img.decoding = "async";
+        img.referrerPolicy = "no-referrer";
+        img.onload = function () {
+          if (el.parentNode) { el.parentNode.replaceChild(img, el); }
+          img.classList.add("loaded");
+          active--;
+          pump();
+        };
+        img.onerror = function () {
+          el.classList.add("err");
+          el.textContent = "无海报";
+          active--;
+          pump();
+        };
+        img.src = url;
+      }
+
+      function pump() {
+        while (active < MAX && queue.length) { loadOne(queue.shift()); }
+      }
+
+      if ("IntersectionObserver" in window) {
+        var io = new IntersectionObserver(function (entries) {
+          Array.prototype.forEach.call(entries, function (e) {
+            if (!e.isIntersecting) { return; }
+            io.unobserve(e.target);
+            queue.push(e.target);
+          });
+          pump();
+        }, { rootMargin: "300px" });
+        Array.prototype.forEach.call(lazies, function (el) { io.observe(el); });
+      } else {
+        queue = Array.prototype.slice.call(lazies);
+        pump();
+      }
+    }
+
+    /* ---------- 详情页海报：立即加载，失败留占位 ---------- */
+    var imgs = document.querySelectorAll(".poster img");
+    Array.prototype.forEach.call(imgs, function (img) {
+      var box = img.parentNode;
+      function settle() {
+        var s = box.querySelector(".skel");
+        if (s) { s.remove(); }
+      }
+      function ok() { img.classList.add("loaded"); settle(); }
+      function bad() {
+        var ph = document.createElement("span");
+        ph.className = "ph err";
+        ph.textContent = "无海报";
+        box.appendChild(ph);
+        img.remove();
+        settle();
+      }
+      if (img.complete) {
+        if (img.naturalWidth > 0) { ok(); } else { bad(); }
+        return;
+      }
+      img.addEventListener("load", ok);
+      img.addEventListener("error", bad);
+    });
+
+    /* ---------- 目录设置弹层 ---------- */
+    var manageBtn = document.getElementById("manage-btn");
+    var managePop = document.getElementById("manage-pop");
+    function closeManage() {
+      if (!managePop || !manageBtn) { return; }
+      managePop.hidden = true;
+      manageBtn.setAttribute("aria-expanded", "false");
+    }
+    function openManage() {
+      if (!managePop || !manageBtn) { return; }
+      managePop.hidden = false;
+      manageBtn.setAttribute("aria-expanded", "true");
+    }
+    if (manageBtn && managePop) {
+      document.addEventListener("click", function (ev) {
+        if (manageBtn.contains(ev.target)) {
+          if (managePop.hidden) { openManage(); } else { closeManage(); }
+          return;
+        }
+        if (!managePop.contains(ev.target)) { closeManage(); }
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") { closeManage(); }
+      });
+    }
+
+    /* ---------- 目录更新：异步提交 + 进度轮询 ---------- */
+    var form = document.getElementById("refresh-form");
+    var banner = document.getElementById("refresh-banner");
+    var btn = document.getElementById("refresh-btn");
+    var polling = false;
+    var sawRunning = false;
+
+    function showBanner(kind, text) {
+      if (!banner) { return; }
+      banner.hidden = false;
+      banner.className = "banner" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
+      banner.innerHTML = "";
+      if (kind === "run") {
+        var sp = document.createElement("span");
+        sp.className = "spinner";
+        banner.appendChild(sp);
+      }
+      var span = document.createElement("span");
+      span.textContent = text;
+      banner.appendChild(span);
+    }
+
+    function tick() {
+      fetch("/api/status", { headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.json(); })
+        .then(function (s) {
+          if (s.running) {
+            sawRunning = true;
+            if (btn) { btn.disabled = true; }
+            showBanner("run", "正在更新目录：" + s.phase + "…");
+            setTimeout(tick, 1500);
+            return;
+          }
+          polling = false;
+          if (btn) { btn.disabled = false; }
+          if (s.error) { showBanner("err", "更新失败：" + s.error); return; }
+          if (sawRunning) {
+            showBanner("ok", "目录已是最新 · " + s.count + " 条 · " + s.shares + " 个分享挂载");
+            setTimeout(function () { location.reload(); }, 800);
+          }
+        })
+        .catch(function () {
+          polling = false;
+          if (btn) { btn.disabled = false; }
+        });
+    }
+
+    function startPoll() {
+      if (polling) { return; }
+      polling = true;
+      tick();
+    }
+
+    if (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        closeManage();
+        if (btn) { btn.disabled = true; }
+        sawRunning = true;
+        showBanner("run", "已提交，正在开始…");
+        fetch("/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } })
+          .then(function (r) {
+            if (!r.ok) {
+              throw new Error(r.status === 403 ? "仅内网可更新目录" : ("提交失败 " + r.status));
+            }
+            polling = false;
+            startPoll();
+          })
+          .catch(function (e) {
+            if (btn) { btn.disabled = false; }
+            showBanner("err", "提交失败：" + e.message);
+          });
+      });
+    }
+    if (banner) { startPoll(); }
+
+    /* ---------- 一键复制 ---------- */
+    function fallbackCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      document.body.removeChild(ta);
+      return done;
+    }
+
+    document.addEventListener("click", function (ev) {
+      var el = ev.target;
+      while (el && el !== document && !el.getAttribute) { el = el.parentNode; }
+      var b = el && el.getAttribute ? el.getAttribute("data-copy") : null;
+      var node = b === null && el && el.closest ? el.closest("[data-copy]") : null;
+      if (node) { b = node.getAttribute("data-copy"); }
+      else if (b === null) { return; }
+      var text = b || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          function () { toast("已复制"); },
+          function () { toast(fallbackCopy(text) ? "已复制" : "复制失败，请手动选中"); }
+        );
+        return;
+      }
+      toast(fallbackCopy(text) ? "已复制" : "复制失败，请手动选中");
+    });
+
+    /* ---------- 排除路径确认框 ---------- */
+    function normalizeExcludePath(p) {
+      p = String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").trim();
+      if (!p) { return "/"; }
+      if (p.charAt(0) !== "/") { p = "/" + p; }
+      return p;
+    }
+    function bindExcludeDialog(dlg) {
+      if (!dlg) { return; }
+      var form = dlg.querySelector("form");
+      if (!form) { return; }
+      form.addEventListener("submit", function (ev) {
+        var sender = ev.submitter;
+        if (sender && sender.getAttribute("formmethod") === "dialog") { return; }
+        var input = form.querySelector("[name=path_prefix]");
+        if (!input) { return; }
+        var p = normalizeExcludePath(input.value);
+        if (p === "/" || p === "") {
+          ev.preventDefault();
+          var errEl = form.querySelector(".exclude-dlg-err");
+          if (errEl) {
+            errEl.hidden = false;
+            errEl.textContent = "不能排除整个目录库，请填写一条具体的目录路径。";
+          }
+          input.focus();
+        }
+      });
+    }
+    bindExcludeDialog(document.getElementById("exclude-dialog"));
+    bindExcludeDialog(document.getElementById("exclude-edit-dialog"));
+
+    document.addEventListener("click", function (ev) {
+      var t = ev.target;
+      var open = t && t.closest ? t.closest("[data-exclude-open]") : null;
+      if (open) {
+        var dlg = document.getElementById("exclude-dialog");
+        if (!dlg || !dlg.showModal) { return; }
+        dlg.querySelector("[name=path_prefix]").value = open.getAttribute("data-prefix") || "";
+        dlg.querySelector("[name=id]").value = open.getAttribute("data-id") || "";
+        var scope = dlg.querySelector("[name=scope]");
+        if (scope) { scope.value = open.getAttribute("data-scope") || "folder"; }
+        var errEl = dlg.querySelector(".exclude-dlg-err");
+        if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+        dlg.showModal();
+        var input = dlg.querySelector("[name=path_prefix]");
+        if (input) { input.focus(); input.select(); }
+        return;
+      }
+      var edit = t && t.closest ? t.closest("[data-exclude-edit]") : null;
+      if (!edit) { return; }
+      var edlg = document.getElementById("exclude-edit-dialog");
+      if (!edlg || !edlg.showModal) { return; }
+      edlg.querySelector("[name=path_prefix]").value = edit.getAttribute("data-prefix") || "";
+      edlg.querySelector("[name=id]").value = edit.getAttribute("data-id") || "";
+      var shareBox = edlg.querySelector("[data-share-url]");
+      if (shareBox) {
+        var u = edit.getAttribute("data-share") || "";
+        shareBox.textContent = u || "没有匹配到官方分享。排除仍然按目录路径生效。";
+      }
+      var eerr = edlg.querySelector(".exclude-dlg-err");
+      if (eerr) { eerr.hidden = true; eerr.textContent = ""; }
+      edlg.showModal();
+      var einput = edlg.querySelector("[name=path_prefix]");
+      if (einput) { einput.focus(); einput.select(); }
+    });
+
+    /* ---------- 分页跳页 ---------- */
+    var jumpForm = document.getElementById("jump-form");
+    if (jumpForm) {
+      jumpForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var input = jumpForm.querySelector("input");
+        var max = parseInt(jumpForm.getAttribute("data-total") || "1", 10);
+        var p = parseInt(input.value, 10);
+        if (!p || p < 1) { p = 1; }
+        if (p > max) { p = max; }
+        var u = new URL(location.href);
+        u.searchParams.set("page", String(p));
+        location.href = u.toString();
+      });
+    }
+
+    /* ---------- 键盘快捷键 ---------- */
+    document.addEventListener("keydown", function (ev) {
+      var tag = (ev.target.tagName || "").toLowerCase();
+      var typing = tag === "input" || tag === "textarea" || ev.target.isContentEditable;
+      if (ev.key === "/" && !typing) {
+        var s = document.querySelector(".hero .search input") || document.querySelector(".search input");
+        if (s) { ev.preventDefault(); s.focus(); s.select(); }
+        return;
+      }
+      if (typing || ev.metaKey || ev.ctrlKey || ev.altKey) { return; }
+      var prev = document.getElementById("sib-prev");
+      var next = document.getElementById("sib-next");
+      if (ev.key === "ArrowLeft" && prev) { location.href = prev.getAttribute("href"); }
+      if (ev.key === "ArrowRight" && next) { location.href = next.getAttribute("href"); }
+    });
+  })();
+</script>
+{{end}}

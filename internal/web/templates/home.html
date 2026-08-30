@@ -1,79 +1,292 @@
+{{define "searchicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>{{end}}
+
+{{define "sunicon"}}<svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>{{end}}
+
+{{define "moonicon"}}<svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.4A8.5 8.5 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>{{end}}
+
+{{define "gearicon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></svg>{{end}}
+
+{{define "managepanel"}}
+{{if .CanManage}}
+<div class="manage">
+  <button class="btn icon" id="manage-btn" type="button" title="目录设置" aria-label="目录设置" aria-expanded="false" aria-controls="manage-pop">
+    {{template "gearicon"}}
+  </button>
+  <div class="manage-pop" id="manage-pop" hidden role="dialog" aria-label="目录设置">
+    <div class="manage-rows">
+      <div><span>上次更新</span><b>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</b></div>
+      {{if eq .RefreshInterval "off"}}
+      <div><span>自动更新</span><b>已关闭</b></div>
+      <p class="hint">只等手动点「更新目录」</p>
+      {{else}}
+      <div><span>下次自动</span><b>{{.NextRefresh}}</b></div>
+      <p class="hint">{{.RefreshEvery}} · 凌晨 {{.RefreshHour}} 点</p>
+      {{end}}
+    </div>
+    <form class="refresh-set" action="/refresh-interval" method="post">
+      <label>
+        频率
+        <select name="interval" aria-label="自动更新频率">
+          <option value="24h"{{if eq .RefreshInterval "24h"}} selected{{end}}>每天</option>
+          <option value="72h"{{if eq .RefreshInterval "72h"}} selected{{end}}>每 3 天</option>
+          <option value="168h"{{if eq .RefreshInterval "168h"}} selected{{end}}>每周</option>
+          <option value="336h"{{if eq .RefreshInterval "336h"}} selected{{end}}>每两周</option>
+          <option value="720h"{{if eq .RefreshInterval "720h"}} selected{{end}}>每月</option>
+          <option value="off"{{if eq .RefreshInterval "off"}} selected{{end}}>永不</option>
+        </select>
+      </label>
+      <button class="btn" type="submit">保存频率</button>
+    </form>
+    <form id="refresh-form" action="/refresh" method="post">
+      <button class="btn primary" id="refresh-btn" type="submit">更新目录</button>
+    </form>
+  </div>
+</div>
+{{end}}
+{{end}}
+
 <!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Query}}{{.Query}} · {{end}}{{if .Cat}}{{categoryLabel .Cat}} · {{end}}pianmu</title>
+  {{if .Searching}}
+    <title>{{.Query}} · 搜索 · pianmu</title>
+  {{else if .Browsing}}
+    <title>{{if .Cat}}{{categoryLabel .Cat}} · {{end}}{{if .Dir}}{{.Dir}} · {{end}}pianmu</title>
+  {{else}}
+    <title>pianmu · 局域网影视目录</title>
+  {{end}}
+  <meta name="description" content="局域网影视目录检索：拉社区目录、本地搜索、给出官方分享地址。不转存、不下载。">
   {{template "libcss"}}
+  {{template "libjshead"}}
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="/">pianmu</a>
+      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
+
+      {{if or .Searching .Browsing}}
       <form class="search" action="/" method="get">
-        <input type="search" name="q" value="{{.Query}}" placeholder="搜片名" {{if not .Browsing}}autofocus{{end}}>
+        <div class="search-field">
+          {{template "searchicon"}}
+          <input type="search" name="q" value="{{.Query}}" placeholder="搜片名">
+          <button class="clear-btn" type="button" aria-label="清空">&times;</button>
+        </div>
         {{if .Cat}}<input type="hidden" name="cat" value="{{.Cat}}">{{end}}
-        <button type="submit">搜索</button>
       </form>
-      <form action="/refresh" method="post">
-        <button class="ghost" type="submit">更新目录</button>
-      </form>
+      {{end}}
+
+      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
+        {{template "sunicon"}}{{template "moonicon"}}
+      </button>
+      {{template "managepanel" .}}
     </div>
   </header>
 
   <main class="wrap">
-    <p class="meta">{{.Count}} 部 · {{.Shares}} 个分享挂载 · {{.Version}} · {{.Updated}}</p>
+    <div class="banner" id="refresh-banner" hidden></div>
 
-    {{if .Categories}}
-    <nav class="row">
-      <a class="chip{{if and (not .Cat) (not .Browsing) (not .Query)}} on{{end}}" href="/">推荐</a>
-      {{range .Categories}}
-        <a class="chip{{if eq $.Cat .Name}} on{{end}}" href="/?cat={{.Name}}">{{.Label}} <span class="n">{{.Count}}</span></a>
+    {{if or .Searching .Browsing}}
+
+      {{/* ---------- 浏览态：面包屑 + 筛选 ---------- */}}
+      {{if .Browsing}}
+      <nav class="crumbs" style="margin-top:1rem" aria-label="位置">
+        {{range $i, $c := .Crumbs}}
+          {{if $i}}<span class="sep">/</span>{{end}}
+          {{if eq $i (sub (len $.Crumbs) 1)}}<span class="cur">{{$c.Name}}</span>{{else}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}
+        {{end}}
+      </nav>
+
+      <div class="filters">
+        <div class="fgroup">
+          <div class="flabel">来源</div>
+          <div class="fbody">
+            <a class="chip{{if eq .Src "aliyun"}} on{{end}}" href="{{browseURL .Cat .Dir "aliyun" .Min .Qual "" 1}}">阿里云</a>
+            <a class="chip{{if eq .Src "115"}} on{{end}}" href="{{browseURL .Cat .Dir "115" .Min .Qual "" 1}}">115</a>
+            <a class="chip{{if eq .Src "pikpak"}} on{{end}}" href="{{browseURL .Cat .Dir "pikpak" .Min .Qual "" 1}}">PikPak</a>
+            <a class="chip{{if eq .Src "quark"}} on{{end}}" href="{{browseURL .Cat .Dir "quark" .Min .Qual "" 1}}">夸克</a>
+            <a class="chip{{if eq .Src ""}} on{{end}}" href="{{browseURL .Cat .Dir "" .Min .Qual "" 1}}">全部来源</a>
+          </div>
+        </div>
+        <div class="fgroup">
+          <div class="flabel">评分</div>
+          <div class="fbody">
+            <a class="chip{{if eq .Min ""}} on{{end}}" href="{{browseURL .Cat .Dir .Src "" .Qual "" 1}}">不限</a>
+            <a class="chip{{if eq .Min "7"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "7" .Qual "" 1}}">7 分以上</a>
+            <a class="chip{{if eq .Min "8"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "8" .Qual "" 1}}">8 分以上</a>
+            <a class="chip{{if eq .Min "9"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "9" .Qual "" 1}}">9 分以上</a>
+          </div>
+        </div>
+        <div class="fgroup">
+          <div class="flabel">画质</div>
+          <div class="fbody">
+            <a class="chip{{if eq .Qual ""}} on{{end}}" href="{{browseURL .Cat .Dir .Src .Min "" "" 1}}">不限</a>
+            <a class="chip{{if eq .Qual "4k"}} on{{end}}" href="{{browseURL .Cat .Dir .Src .Min "4k" "" 1}}">4K</a>
+            <a class="chip{{if eq .Qual "remux"}} on{{end}}" href="{{browseURL .Cat .Dir .Src .Min "remux" "" 1}}">REMUX</a>
+            <a class="chip{{if eq .Qual "1080p"}} on{{end}}" href="{{browseURL .Cat .Dir .Src .Min "1080p" "" 1}}">1080p</a>
+            <a class="chip{{if eq .Qual "720p"}} on{{end}}" href="{{browseURL .Cat .Dir .Src .Min "720p" "" 1}}">720p</a>
+          </div>
+        </div>
+      </div>
+
+      {{if .Folders}}
+      <div class="sec-head">
+        <h2>继续往下看</h2>
+        <span class="more">{{len .Folders}} 个子目录</span>
+      </div>
+      <nav class="row">
+        {{range .Folders}}
+          <a class="chip folder" href="{{browseURL $.Cat .Dir $.Src $.Min $.Qual "" 1}}" title="{{.Name}}"><span class="t">{{.Name}}</span> <span class="n">{{.Count}}</span></a>
+        {{end}}
+      </nav>
       {{end}}
-    </nav>
-    {{end}}
-
-    {{if .Browsing}}
-    <nav class="crumbs row">
-      {{range $i, $c := .Crumbs}}{{if $i}} / {{end}}<a href="{{$c.URL}}">{{$c.Name}}</a>{{end}}
-    </nav>
-    <nav class="row">
-      <a class="chip{{if eq .Src "aliyun"}} on{{end}}" href="{{browseURL .Cat .Dir "aliyun" .Min "" 1}}">阿里云</a>
-      <a class="chip{{if eq .Src ""}} on{{end}}" href="{{browseURL .Cat .Dir "" .Min "" 1}}">全部来源</a>
-      <a class="chip{{if eq .Min ""}} on{{end}}" href="{{browseURL .Cat .Dir .Src "" "" 1}}">不限评分</a>
-      <a class="chip{{if eq .Min "7"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "7" "" 1}}">7+</a>
-      <a class="chip{{if eq .Min "8"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "8" "" 1}}">8+</a>
-      <a class="chip{{if eq .Min "9"}} on{{end}}" href="{{browseURL .Cat .Dir .Src "9" "" 1}}">9+</a>
-    </nav>
-    {{if .Folders}}
-    <h2>继续往下看</h2>
-    <nav class="row">
-      {{range .Folders}}
-        <a class="chip" href="{{browseURL $.Cat .Dir $.Src $.Min "" 1}}">{{.Name}} <span class="n">{{.Count}}</span></a>
       {{end}}
-    </nav>
-    {{end}}
-    <p class="meta">{{.Total}} 条{{if eq .Src "aliyun"}} · 阿里云优先{{end}}</p>
-    {{end}}
 
-    {{if .Query}}
-    <h2>搜索「{{.Query}}」</h2>
-    {{template "cards" .Items}}
-    {{else if .Browsing}}
-    {{template "cards" .Items}}
-    {{if gt .Pages 1}}
-    <nav class="pager">
-      {{if gt .Page 1}}<a href="{{browseURL .Cat .Dir .Src .Min "" (add .Page -1)}}">上一页</a>{{end}}
-      <span>{{.Page}} / {{.Pages}}</span>
-      {{if lt .Page .Pages}}<a href="{{browseURL .Cat .Dir .Src .Min "" (add .Page 1)}}">下一页</a>{{end}}
-    </nav>
-    {{end}}
+      {{/* ---------- 结果区 ---------- */}}
+      <div class="sec-head">
+        {{if .Searching}}
+          <h2>搜索「{{.Query}}」</h2>
+          <span class="more">
+            {{if .Merged}}
+              共 {{nf .RawTotal}} 条 · 合并为 {{nf .Total}} 部
+            {{else if .Total}}
+              共 {{nf .Total}} 条{{if gt .Total 60}} · 结果过多，未合并版本{{end}}
+            {{else}}无结果{{end}}
+          </span>
+        {{else}}
+          <h2>{{if .Cat}}{{categoryLabel .Cat}}{{else}}全部目录{{end}}</h2>
+          <span class="more">
+            {{if .Merged}}
+              共 {{nf .RawTotal}} 条 · 合并为 {{nf .Total}} 部
+            {{else}}
+              共 {{nf .Total}} 条{{if eq .Src "aliyun"}} · 阿里云优先{{end}}
+            {{end}}
+          </span>
+        {{end}}
+      </div>
+
+      {{if and (not .Merged) (gt .Total 20000)}}
+      <p class="hint">
+        这个结果有 {{nf .Total}} 条，跨页合并会很慢，所以只按原始条数翻页。
+        用上面的<b>评分</b>或<b>画质</b>筛选收窄到两万条以内，就会自动按片合并。
+      </p>
+      {{end}}
+
+      {{if .Items}}
+        {{template "cards" dict "Items" .Items "Q" .Q}}
+        {{if gt .Pages 1}}
+        <nav class="pager" aria-label="分页">
+          {{if gt .Page 1}}
+            <a class="p" href="{{browseURL .Cat .Dir .Src .Min .Qual .Query (add .Page -1)}}">上一页</a>
+          {{else}}
+            <span class="p disabled">上一页</span>
+          {{end}}
+          {{$w := pageWindow .Page .Pages}}
+          {{if gt (index $w 0) 1}}
+            <a class="p" href="{{browseURL .Cat .Dir .Src .Min .Qual .Query 1}}">1</a>
+            <span class="p gap">…</span>
+          {{end}}
+          {{range $w}}
+            {{if eq . $.Page}}<span class="p on" aria-current="page">{{.}}</span>{{else}}<a class="p" href="{{browseURL $.Cat $.Dir $.Src $.Min $.Qual $.Query .}}">{{.}}</a>{{end}}
+          {{end}}
+          {{if lt (index $w (sub (len $w) 1)) .Pages}}
+            <span class="p gap">…</span>
+            <a class="p" href="{{browseURL .Cat .Dir .Src .Min .Qual .Query .Pages}}">{{.Pages}}</a>
+          {{end}}
+          {{if lt .Page .Pages}}
+            <a class="p" href="{{browseURL .Cat .Dir .Src .Min .Qual .Query (add .Page 1)}}">下一页</a>
+          {{else}}
+            <span class="p disabled">下一页</span>
+          {{end}}
+          <form class="jump" id="jump-form" data-total="{{.Pages}}">
+            <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="页码" aria-label="跳到指定页码">
+            <button class="btn" type="submit">跳转</button>
+          </form>
+        </nav>
+        {{end}}
+      {{else}}
+        {{if .Searching}}
+        <div class="empty">
+          <h3>没搜到「{{.Query}}」</h3>
+          <p>社区目录里没有包含这个关键词的条目。</p>
+          <p>换个更短的关键词，或者直接从分类往下翻。</p>
+          <div class="row">
+            {{range takeItems 6 .Categories}}
+              <a class="chip" href="/?cat={{.Name}}">{{.Label}} <span class="n">{{.Count}}</span></a>
+            {{end}}
+          </div>
+        </div>
+        {{else}}
+        <div class="empty">
+          <h3>当前筛选下没有内容</h3>
+          <p>试着放宽评分或画质，或者换一个来源。</p>
+          <div class="row">
+            <a class="chip" href="{{browseURL .Cat .Dir "" "" "" "" 1}}">清除全部筛选</a>
+            {{if .Dir}}<a class="chip" href="{{browseURL .Cat "" .Src .Min .Qual "" 1}}">回到分类根目录</a>{{end}}
+            <a class="chip" href="/">返回首页</a>
+          </div>
+        </div>
+        {{end}}
+      {{end}}
+
     {{else}}
-    <h2>高分随便看看</h2>
-    <p class="meta">阿里云 · 8 分以上。点分类就能往下翻，不用先搜片名。</p>
-    {{template "cards" .Picks}}
+
+      {{/* ---------- 首页：搜索 + 分类导航 + 高分推荐 ---------- */}}
+      <section class="hero">
+        <h1>在 {{nf .Count}} 条目录里找片</h1>
+        <p>局域网影视目录检索。搜到之后给出官方分享地址和提取码，转存仍然手点阿里云客户端。</p>
+        <form class="search" action="/" method="get">
+          <div class="search-field">
+            {{template "searchicon"}}
+            <input type="search" name="q" placeholder="搜片名，例如「霸王别姬」" autofocus>
+            <button class="clear-btn" type="button" aria-label="清空">&times;</button>
+          </div>
+        </form>
+        <div class="stats">
+          <span><b>{{nf .Count}}</b> 条目录</span>
+          <span><b>{{.Shares}}</b> 个分享挂载</span>
+          <span>版本 <b>{{.Version}}</b></span>
+          <span>更新于 <b>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</b></span>
+        </div>
+        <div class="quick">
+          {{range takeItems 6 .Categories}}
+            <a class="chip" href="/?cat={{.Name}}">{{.Label}} <span class="n">{{.Count}}</span></a>
+          {{end}}
+          <a class="chip" href="/?cat=movie&amp;qual=4k">4K 专区</a>
+        </div>
+      </section>
+
+      <div class="sec-head">
+        <h2>按分类浏览</h2>
+        <a class="more" href="/?cat=movie">先看电影 →</a>
+      </div>
+      <div class="cats">
+        {{range .Categories}}
+          <a class="cat" href="/?cat={{.Name}}" style="--h:{{catAccent .Name}}">
+            <span class="bar"></span>
+            <div class="cl">{{.Label}}</div>
+            <div class="cn">{{nf .Count}} 条</div>
+          </a>
+        {{end}}
+      </div>
+
+      <div class="sec-head">
+        <h2>高分随便看看</h2>
+        <a class="more" href="/?cat=movie&amp;min=8">更多 8 分以上 →</a>
+      </div>
+      {{template "cards" dict "Items" .Picks "Q" .Q}}
+
+      <p class="foot">
+        快捷键：<kbd>/</kbd> 聚焦搜索。pianmu 只做检索，不转存、不下载，也不会读取你的网盘凭据。
+        {{if .CanExclude}}
+          <a href="/excludes">已排除{{if .ExcludeN}} {{.ExcludeN}} 条路径{{end}}</a>
+        {{end}}
+      </p>
     {{end}}
   </main>
-  {{template "lazyPoster"}}
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  {{template "libjs"}}
 </body>
 </html>

@@ -1,0 +1,448 @@
+package web
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"pianmu/internal/store"
+)
+
+func TestTemplatesParse(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if _, err := New(st, nil, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBrowseURLSearchAndFilters(t *testing.T) {
+	if got := browseURL("movie", "/电影", "aliyun", "8", "4k", "", 2); got != "/?cat=movie&dir=%2F%E7%94%B5%E5%BD%B1&min=8&page=2&qual=4k" {
+		t.Fatalf("browse %s", got)
+	}
+	if got := browseURL("", "", "", "", "", "霸王别姬", 3); got != "/?page=3&q=%E9%9C%B8%E7%8E%8B%E5%88%AB%E5%A7%AC" {
+		t.Fatalf("search %s", got)
+	}
+	if got := browseURL("movie", "", "", "", "", "", 1); got != "/?cat=movie&src=all" {
+		t.Fatalf("all sources %s", got)
+	}
+}
+
+func TestPageWindow(t *testing.T) {
+	got := pageWindow(1, 10)
+	if len(got) != 5 || got[0] != 1 || got[4] != 5 {
+		t.Fatalf("%v", got)
+	}
+	got = pageWindow(10, 10)
+	if got[0] != 6 || got[len(got)-1] != 10 {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestPrivateSource(t *testing.T) {
+	cases := []struct {
+		addr string
+		xff  string
+		ok   bool
+	}{
+		{"127.0.0.1:9", "", true},
+		{"[::1]:9", "", true},
+		{"10.0.0.15:9", "", true},
+		{"172.17.0.1:9", "", true},
+		{"192.168.1.8:9", "", true},
+		{"8.8.8.8:9", "", false},
+		{"8.8.8.8:9", "10.0.0.15", true},
+	}
+	for _, c := range cases {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = c.addr
+		if c.xff != "" {
+			r.Header.Set("X-Forwarded-For", c.xff)
+		}
+		if got := privateSource(r); got != c.ok {
+			t.Fatalf("addr=%s xff=%s got=%v want=%v", c.addr, c.xff, got, c.ok)
+		}
+	}
+}
+
+func seedExcludeItem(t *testing.T) (*store.Store, *Server, int64) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]store.Item{
+		{Category: "movie", Path: "./电影/无效分享/测试/某部.mkv", Title: "某部", Rating: "8.1", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceShares([]store.Share{
+		{MountPath: "/电影/无效分享", Driver: "AliyundriveShare", ShareID: "wtT3hMC4vti", RootFolderID: "folder1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Search("某部", 1)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("seed search %+v err=%v", got, err)
+	}
+	srv, err := New(st, nil, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Public = false
+	return st, srv, got[0].ID
+}
+
+func postExclude(h http.Handler, remote, origin, host string, form url.Values) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/exclude", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	req.RemoteAddr = remote
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestExcludePostRejectsNonPrivate(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	form := url.Values{"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}}
+	rec := postExclude(h, "8.8.8.8:9", "http://example.com", "example.com", form)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public ip code=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestExcludePostRejectsWhenPublicMode(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	srv.Public = true
+	h := srv.Handler()
+	form := url.Values{"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}}
+	rec := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", form)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public mode code=%d", rec.Code)
+	}
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/excludes", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("excludes page code=%d", rec.Code)
+	}
+}
+
+func TestExcludePostRejectsCrossOrigin(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	form := url.Values{"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}}
+	rec := postExclude(srv.Handler(), "127.0.0.1:9", "http://evil.example", "127.0.0.1:8787", form)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("csrf code=%d", rec.Code)
+	}
+}
+
+func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
+	st, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	form := url.Values{"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}}
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ := io.ReadAll(rec.Result().Body)
+	if rec.Code != 200 || !strings.Contains(string(body), "排除这个文件夹") {
+		t.Fatalf("loopback item page should show exclude, code=%d", rec.Code)
+	}
+
+	rec = postExclude(h, "172.17.0.1:9", "http://10.0.0.200:8787", "10.0.0.200:8787", form)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("docker private code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	n, err := st.SearchCount("某部")
+	if err != nil || n != 0 {
+		t.Fatalf("excluded search count=%d err=%v", n, err)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ = io.ReadAll(rec.Result().Body)
+	if strings.Contains(string(body), "排除这个文件夹") || strings.Contains(string(body), "排除无效路径") {
+		t.Fatal("public item page should hide exclude controls")
+	}
+}
+
+func TestExcludePostAcceptsCustomPrefix(t *testing.T) {
+	st, srv, id := seedExcludeItem(t)
+	form := url.Values{
+		"action":      {"add"},
+		"id":          {strconv.FormatInt(id, 10)},
+		"scope":       {"folder"},
+		"path_prefix": {"/电影/无效分享/测试/更深"},
+	}
+	rec := postExclude(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", form)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("custom prefix code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	list, err := st.ListExcludes()
+	if err != nil || len(list) != 1 || list[0].PathPrefix != "/电影/无效分享/测试/更深" {
+		t.Fatalf("list %+v err=%v", list, err)
+	}
+}
+
+func TestExcludePostRejectsRootAndOutsideMount(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	root := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}, "path_prefix": {"/"},
+	})
+	if root.Code != http.StatusBadRequest || !strings.Contains(root.Body.String(), "整个目录库") {
+		t.Fatalf("root code=%d body=%s", root.Code, root.Body.String())
+	}
+	out := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"}, "path_prefix": {"/电影"},
+	})
+	if out.Code != http.StatusBadRequest || !strings.Contains(out.Body.String(), "挂载") {
+		t.Fatalf("outside code=%d body=%s", out.Code, out.Body.String())
+	}
+}
+
+func TestExcludeUpdatePrefix(t *testing.T) {
+	st, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	add := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"add"}, "id": {strconv.FormatInt(id, 10)}, "scope": {"folder"},
+	})
+	if add.Code != http.StatusSeeOther {
+		t.Fatalf("add code=%d", add.Code)
+	}
+	list, err := st.ListExcludes()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list %+v err=%v", list, err)
+	}
+	upd := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"update"}, "id": {strconv.FormatInt(list[0].ID, 10)}, "path_prefix": {"/电影/无效分享"},
+	})
+	if upd.Code != http.StatusSeeOther {
+		t.Fatalf("update code=%d body=%s", upd.Code, upd.Body.String())
+	}
+	got, err := st.GetExclude(list[0].ID)
+	if err != nil || got.PathPrefix != "/电影/无效分享" {
+		t.Fatalf("updated %+v err=%v", got, err)
+	}
+	bad := postExclude(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{
+		"action": {"update"}, "id": {strconv.FormatInt(list[0].ID, 10)}, "path_prefix": {"/"},
+	})
+	if bad.Code != http.StatusBadRequest {
+		t.Fatalf("root update code=%d", bad.Code)
+	}
+	pub := postExclude(h, "8.8.8.8:9", "http://example.com", "example.com", url.Values{
+		"action": {"update"}, "id": {strconv.FormatInt(list[0].ID, 10)}, "path_prefix": {"/电影/无效分享/测试"},
+	})
+	if pub.Code != http.StatusForbidden {
+		t.Fatalf("public update code=%d", pub.Code)
+	}
+}
+
+func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	body, _ := io.ReadAll(rec.Result().Body)
+	page := string(body)
+	if rec.Code != 200 {
+		t.Fatalf("code=%d", rec.Code)
+	}
+	for _, want := range []string{
+		`id="exclude-dialog"`,
+		"目录相对路径",
+		"不会改阿里云分享",
+		`name="path_prefix"`,
+		"匹配到的官方分享",
+		"alipan.com/s/",
+	} {
+		if !strings.Contains(page, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+}
+
+func postRefresh(h http.Handler, remote, origin, host string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/refresh", nil)
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	req.RemoteAddr = remote
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestRefreshPostRejectsNonPrivate(t *testing.T) {
+	_, srv, _ := seedExcludeItem(t)
+	rec := postRefresh(srv.Handler(), "8.8.8.8:9", "http://example.com", "example.com")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public ip code=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRefreshPostRejectsWhenPublicMode(t *testing.T) {
+	_, srv, _ := seedExcludeItem(t)
+	srv.Public = true
+	rec := postRefresh(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public mode code=%d", rec.Code)
+	}
+}
+
+func TestRefreshButtonHiddenWhenNotManage(t *testing.T) {
+	_, srv, _ := seedExcludeItem(t)
+	h := srv.Handler()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ := io.ReadAll(rec.Result().Body)
+	page := string(body)
+	if rec.Code != 200 || !strings.Contains(page, `id="manage-btn"`) || !strings.Contains(page, `id="refresh-form"`) || !strings.Contains(page, "保存频率") {
+		t.Fatalf("loopback home should show manage popover, code=%d", rec.Code)
+	}
+	if strings.Contains(page, "manage-bar") {
+		t.Fatal("manage bar should be inside the settings popover, not inline")
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/", nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ = io.ReadAll(rec.Result().Body)
+	page = string(body)
+	if strings.Contains(page, `id="manage-btn"`) || strings.Contains(page, `id="refresh-form"`) || strings.Contains(page, "保存频率") || strings.Contains(page, `id="refresh-btn"`) {
+		t.Fatal("public home should hide refresh controls")
+	}
+
+	srv.Public = true
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ = io.ReadAll(rec.Result().Body)
+	if strings.Contains(string(body), `id="manage-btn"`) || strings.Contains(string(body), `id="refresh-form"`) || strings.Contains(string(body), "保存频率") {
+		t.Fatal("PIANMU_PUBLIC should hide refresh controls")
+	}
+}
+
+func postRefreshInterval(h http.Handler, remote, origin, host string, form url.Values) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/refresh-interval", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	req.RemoteAddr = remote
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestRefreshIntervalPostSavesMeta(t *testing.T) {
+	st, srv, _ := seedExcludeItem(t)
+	form := url.Values{"interval": {"24h"}}
+	rec := postRefreshInterval(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", form)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("save code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	got, err := st.Meta("refresh_interval")
+	if err != nil || got != "24h" {
+		t.Fatalf("meta=%q err=%v", got, err)
+	}
+	if srv.refreshInterval() != 24*time.Hour {
+		t.Fatalf("effective interval %s", srv.refreshInterval())
+	}
+}
+
+func TestRefreshIntervalPostRejectsNonPrivateAndPublicMode(t *testing.T) {
+	st, srv, _ := seedExcludeItem(t)
+	form := url.Values{"interval": {"24h"}}
+	rec := postRefreshInterval(srv.Handler(), "8.8.8.8:9", "http://example.com", "example.com", form)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public ip code=%d", rec.Code)
+	}
+	srv.Public = true
+	rec = postRefreshInterval(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", form)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public mode code=%d", rec.Code)
+	}
+	got, _ := st.Meta("refresh_interval")
+	if got != "" {
+		t.Fatalf("should not save, got %q", got)
+	}
+}
+
+func TestRefreshIntervalPostRejectsUnknown(t *testing.T) {
+	_, srv, _ := seedExcludeItem(t)
+	h := srv.Handler()
+	custom := postRefreshInterval(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{"interval": {"custom"}, "hours": {"48"}})
+	if custom.Code != http.StatusBadRequest {
+		t.Fatalf("custom code=%d", custom.Code)
+	}
+	odd := postRefreshInterval(h, "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{"interval": {"48h"}})
+	if odd.Code != http.StatusBadRequest {
+		t.Fatalf("48h code=%d", odd.Code)
+	}
+}
+
+func TestRefreshIntervalPostSavesNever(t *testing.T) {
+	st, srv, _ := seedExcludeItem(t)
+	rec := postRefreshInterval(srv.Handler(), "127.0.0.1:9", "http://127.0.0.1:8787", "127.0.0.1:8787", url.Values{"interval": {"off"}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("save code=%d body=%s", rec.Code, rec.Body.String())
+	}
+	got, err := st.Meta("refresh_interval")
+	if err != nil || got != "off" {
+		t.Fatalf("meta=%q err=%v", got, err)
+	}
+	if srv.refreshInterval() != 0 {
+		t.Fatalf("effective %s", srv.refreshInterval())
+	}
+}
+
+func TestRefreshIntervalNormalizesWeirdMeta(t *testing.T) {
+	st, srv, _ := seedExcludeItem(t)
+	if err := st.SetMeta("refresh_interval", "48h"); err != nil {
+		t.Fatal(err)
+	}
+	if srv.refreshInterval() != 72*time.Hour {
+		t.Fatalf("got %s", srv.refreshInterval())
+	}
+	got, _ := st.Meta("refresh_interval")
+	if got != "72h" {
+		t.Fatalf("canon=%q", got)
+	}
+}
+
+func TestRefreshIntervalPageOverridesEnv(t *testing.T) {
+	st, srv, _ := seedExcludeItem(t)
+	srv.EnvInterval = 168 * time.Hour
+	if err := st.SetMeta("refresh_interval", "72h"); err != nil {
+		t.Fatal(err)
+	}
+	if srv.refreshInterval() != 72*time.Hour {
+		t.Fatalf("page value should win, got %s", srv.refreshInterval())
+	}
+}

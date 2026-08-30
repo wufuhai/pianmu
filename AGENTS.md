@@ -51,10 +51,13 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 
 环境变量：
 
-- `PIANMU_ADDR` 默认 `:8787`
+- `PIANMU_ADDR` 默认 `:8787`；**Windows 本机默认 `127.0.0.1:8787`**，避免每次新 exe 弹防火墙。不要在本机用 `:8787` 除非真要对外听。
 - `PIANMU_DATA` 默认 `./data`（容器里 `/data`）
 - `PIANMU_INDEX_URL` 默认 `https://tvv.tw/https://raw.githubusercontent.com/xiaoyaDev/data/main`
 - `PIANMU_INDEX_MIRRORS` 逗号追加备用源
+- `PIANMU_PUBLIC=1` 关掉排除路径、手动「更新目录」和改自动频率（默认私网来源可管理；Docker 桥接 IP 也算内网）
+- `PIANMU_REFRESH_INTERVAL` 默认 `168h`（每周）。只接受 `24h`/`72h`/`168h`/`336h`/`720h`/`off`（或 `never`/`0`）；页面保存的值优先
+- `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
 
 index 行：`path#title#douban_id#rating#poster[#year...]`。`parts[5]` 是 4 位数字才当年份。海报 URL 入库前走 `store.PosterThumb`（`/photo/l|raw|m/` → `s_ratio_poster`）。
 
@@ -75,9 +78,11 @@ $env:PATH = "C:\Users\wufuh\sdk\go\bin;$env:PATH"
 $env:GOPROXY = "https://goproxy.cn,direct"
 Remove-Item Env:GOOS -ErrorAction SilentlyContinue
 Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
-go test ./internal/store ./internal/index
+go test ./internal/store ./internal/index ./internal/web
 go run ./cmd/pianmu
 ```
+
+本机监听已是 `127.0.0.1:8787`，一般不会再弹「允许访问」。不要改回 `:8787` 做对照。`go test` 用 httptest，不会听 8787。
 
 8787 被旧 `go run` 占用时，先停再启：
 

@@ -4,77 +4,194 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Item.Title}} · pianmu</title>
+  <meta name="description" content="{{.Item.Title}} · 社区目录条目。pianmu 只给官方分享地址，不转存、不下载。">
   {{template "libcss"}}
+  {{template "libjshead"}}
 </head>
 <body>
   <header class="top">
     <div class="top-inner">
-      <a class="brand" href="/">pianmu</a>
+      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
       <form class="search" action="/" method="get">
-        <input type="search" name="q" placeholder="搜片名">
-        <button type="submit">搜索</button>
+        <div class="search-field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input type="search" name="q" placeholder="搜片名">
+          <button class="clear-btn" type="button" aria-label="清空">&times;</button>
+        </div>
       </form>
+      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
+        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.4A8.5 8.5 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
+      </button>
+      {{template "managepanel" .}}
     </div>
   </header>
+
   <main class="wrap">
-    <p class="meta"><a href="{{browseURL .Item.Category "" "aliyun" "" "" 1}}">← {{categoryLabel .Item.Category}}</a></p>
+    <div class="banner" id="refresh-banner" hidden></div>
+
+    {{$back := ""}}
+    {{if .Q.Q}}{{$back = printf "搜索「%s」" .Q.Q}}{{else if .Q.Cat}}{{$back = categoryLabel .Q.Cat}}{{else}}{{$back = "首页"}}{{end}}
+
+    <p class="meta" style="margin-top:1rem">
+      <a class="back" href="{{browseURL .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+        <span aria-hidden="true">←</span> 返回{{$back}}
+      </a>
+    </p>
+
     <div class="detail">
       <div class="poster">
         {{if .Item.Poster}}
-        <img src="{{.Item.Poster}}" alt="" referrerpolicy="no-referrer">
+          <span class="skel" aria-hidden="true"></span>
+          <img src="{{.Item.Poster}}" alt="{{.Item.Title}}" referrerpolicy="no-referrer">
         {{else}}
-        <span class="ph">{{initial .Item.Title}}</span>
+          <span class="ph" aria-hidden="true">{{initial .Item.Title}}</span>
         {{end}}
       </div>
+
       <div>
-        <h1>{{.Item.Title}}</h1>
-        <p class="meta">{{sourceLabel .Item.Source}} · {{categoryLabel .Item.Category}}{{if .Item.Year}} · {{.Item.Year}}{{end}}{{if quality .Item.Path}} · {{quality .Item.Path}}{{end}}{{if validRating .Item.Rating}} · {{.Item.Rating}} 分{{end}}</p>
+        <h1 class="item-title">{{.Item.Title}}</h1>
+
+        <div class="tags">
+          <span class="tag">{{sourceLabel .Item.Source}}</span>
+          <span class="tag">{{categoryLabel .Item.Category}}</span>
+          {{$q := quality .Item.Path}}{{if $q}}<span class="tag q">{{$q}}</span>{{end}}
+          {{if validRating .Item.Rating}}<span class="tag rate">{{.Item.Rating}} 分</span>{{end}}
+          {{if .Item.Year}}<span class="tag">{{.Item.Year}}</span>{{end}}
+        </div>
+
         {{if .HasShare}}
-        <p>
-          <a class="go" href="{{.Share.URL}}" target="_blank" rel="noreferrer">打开分享</a>
-          {{if .Item.DoubanID}}<a class="go alt" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">豆瓣</a>{{end}}
-        </p>
-        {{if .Share.SharePwd}}<p>提取码 <strong>{{.Share.SharePwd}}</strong></p>{{end}}
-        {{if .Share.RelPath}}
-        <dl>
-          <dt>分享内路径</dt>
-          <dd class="pathrow">
-            <code class="path" id="relpath">{{.Share.RelPath}}</code>
-            <button type="button" class="ghost" id="copyrel">复制</button>
-          </dd>
-        </dl>
-        <p class="hint">打开后进入该挂载目录，再按上面的路径找到这部片子。官方网页不能按路径跳转，社区索引也没有单部片子的文件 ID。115 分享没有子目录深链。</p>
+        <div class="share">
+          <div class="stitle">{{sourceLabel .Item.Source}}官方分享</div>
+          <div class="surl">{{.Share.URL}}</div>
+          {{if .Share.SharePwd}}
+          <div class="pwd">
+            <span>提取码</span>
+            <code>{{.Share.SharePwd}}</code>
+            <button class="btn" type="button" data-copy="{{.Share.SharePwd}}">复制</button>
+          </div>
+          {{end}}
+          <div class="acts">
+            <a class="btn primary" href="{{.Share.URL}}" target="_blank" rel="noreferrer noopener">打开分享</a>
+            <button class="btn" type="button" data-copy="{{.Share.URL}}">复制链接</button>
+            {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
+          </div>
+          <p class="hint">转存请手点阿里云客户端，目标文件夹「新影视资源库小能储存文件夹」，极空间备份会负责落盘。</p>
+        </div>
         {{else}}
-        <p class="hint">打开后就是这部片子所在的挂载目录。</p>
+        <div class="share missing">
+          <div class="stitle">分享挂载</div>
+          <div class="surl">没有匹配到分享挂载</div>
+          <p class="hint">可能是 Alias 目录，或者这次 update.zip 里没有对应的存储记录。可以点「更新目录」重拉一次。</p>
+          <div class="acts">
+            {{if .Item.DoubanID}}<a class="btn" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer noopener">豆瓣页面</a>{{end}}
+            <a class="btn" href="/?q={{.Item.Title}}">按片名再搜一次</a>
+          </div>
+        </div>
         {{end}}
-        <p class="hint">用手点阿里云客户端转存到「新影视资源库小能储存文件夹」，极空间备份会拉下来。</p>
-        {{else}}
-        <p class="hint">没有匹配到分享挂载。可能是 Alias 目录，或这次 update.zip 里没有对应存储。</p>
-        {{if .Item.DoubanID}}<p><a class="go alt" href="https://movie.douban.com/subject/{{.Item.DoubanID}}/" target="_blank" rel="noreferrer">豆瓣</a></p>{{end}}
+
+        {{if .CanExclude}}
+        <div class="exclude">
+          <div class="stitle">排除无效路径</div>
+          {{if .AlreadyExcluded}}
+          <p class="hint">这条已经落在排除前缀下，搜索和浏览不会再出现。</p>
+          <div class="acts"><a class="btn" href="/excludes">查看已排除</a></div>
+          {{else}}
+          <p class="hint">排除按社区索引的<strong>目录相对路径前缀</strong>生效（条目 path / 挂载 mount_path），不是按分享 URL。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享。点按钮后可改路径再确认。</p>
+          <div class="pref">文件夹 {{.FolderPrefix}}</div>
+          {{if .MountPrefix}}<div class="pref">整挂载 {{.MountPrefix}}</div>{{end}}
+          <div class="acts">
+            <button type="button" class="btn primary" data-exclude-open data-id="{{.Item.ID}}" data-scope="folder" data-prefix="{{.FolderPrefix}}">排除这个文件夹</button>
+            {{if .MountPrefix}}
+            <button type="button" class="btn" data-exclude-open data-id="{{.Item.ID}}" data-scope="mount" data-prefix="{{.MountPrefix}}">排除整个挂载</button>
+            {{end}}
+          </div>
+          <p class="hint"><a href="/excludes">已排除列表</a></p>
+          <noscript>
+            <form class="exclude-form" action="/exclude" method="post">
+              <input type="hidden" name="action" value="add">
+              <input type="hidden" name="id" value="{{.Item.ID}}">
+              <input type="hidden" name="scope" value="folder">
+              <label>要排除的目录路径
+                <input type="text" name="path_prefix" value="{{.FolderPrefix}}" required autocomplete="off" spellcheck="false">
+              </label>
+              <button class="btn primary" type="submit">确认排除这个文件夹</button>
+            </form>
+            {{if .MountPrefix}}
+            <form class="exclude-form" action="/exclude" method="post">
+              <input type="hidden" name="action" value="add">
+              <input type="hidden" name="id" value="{{.Item.ID}}">
+              <input type="hidden" name="scope" value="mount">
+              <label>要排除的目录路径
+                <input type="text" name="path_prefix" value="{{.MountPrefix}}" required autocomplete="off" spellcheck="false">
+              </label>
+              <button class="btn" type="submit">确认排除整个挂载</button>
+            </form>
+            {{end}}
+          </noscript>
+          {{end}}
+        </div>
         {{end}}
-        <dl>
+
+        <dl class="dl">
           <dt>社区目录路径</dt>
           <dd class="path">{{.Item.Path}}</dd>
+          <dt>挂载来源</dt>
+          <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
         </dl>
       </div>
     </div>
+
+    {{if or .Prev .Next}}
+    <nav class="siblings" aria-label="上一条下一条">
+      {{if .Prev}}
+        <a class="sib" id="sib-prev" href="{{itemURL .Prev.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+          <span class="lab">← 上一条</span>
+          <span class="t">{{.Prev.Title}}</span>
+        </a>
+      {{else}}
+        <span class="sib empty-sib"><span class="lab">← 上一条</span><span class="t">没有了</span></span>
+      {{end}}
+      {{if .Next}}
+        <a class="sib next" id="sib-next" href="{{itemURL .Next.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+          <span class="lab">下一条 →</span>
+          <span class="t">{{.Next.Title}}</span>
+        </a>
+      {{else}}
+        <span class="sib next empty-sib"><span class="lab">下一条 →</span><span class="t">没有了</span></span>
+      {{end}}
+    </nav>
+    <p class="foot">提示：用 <kbd>←</kbd> <kbd>→</kbd> 快速切换上一条 / 下一条。</p>
+    {{end}}
   </main>
-  <script>
-    (function () {
-      var btn = document.getElementById("copyrel");
-      var path = document.getElementById("relpath");
-      if (!btn || !path) return;
-      btn.addEventListener("click", function () {
-        var text = path.textContent || "";
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () {
-            btn.textContent = "已复制";
-          }).catch(function () {
-            btn.textContent = "复制失败";
-          });
-        }
-      });
-    })();
-  </script>
+
+  {{if and .CanExclude (not .AlreadyExcluded)}}
+  <dialog id="exclude-dialog" class="exclude-dlg">
+    <form method="post" action="/exclude">
+      <h2>确认排除路径</h2>
+      <p>将按「目录相对路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
+      {{if .HasShare}}
+      <p class="hint">匹配到的官方分享（只读对照，不是排除依据）：</p>
+      <div class="surl">{{.Share.URL}}</div>
+      {{else}}
+      <p class="hint">没有匹配到官方分享。排除仍然按下面的目录路径生效。</p>
+      {{end}}
+      <label>要排除的目录路径
+        <input type="text" name="path_prefix" required autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint exclude-dlg-err" hidden></p>
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="id" value="">
+      <input type="hidden" name="scope" value="folder">
+      <div class="acts">
+        <button class="btn primary" type="submit">确认排除</button>
+        <button class="btn" type="submit" formmethod="dialog" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+  {{end}}
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  {{template "libjs"}}
 </body>
 </html>

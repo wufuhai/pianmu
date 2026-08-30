@@ -39,6 +39,19 @@ path#title#douban_id#rating#poster[#year...]
 
 115 / PikPak / 夸克不走阿里云转存。
 
+## 界面
+
+内嵌模板，没有前端构建链。样式和脚本都在 `internal/web/templates/`：`css.html` 管 token 与主题，`js.html` 管交互，页面是 `home.html` / `item.html` / `cards.html`。
+
+- **主题**：默认跟随系统，`#theme-btn` 手动切换后写进 `localStorage`。首屏前由 `libjshead` 套用，避免闪白。
+- **首页**：大搜索框 + 统计 + 分类卡片；「高分随便看看」按豆瓣 ID / 片名年份合并去重，同一部片不再刷满屏。
+- **筛选**：来源 / 评分 / 画质三组，各自成行。`qual` 按路径匹配（`4k`、`remux`、`1080p`、`720p`）。
+- **按片合并**：索引里同一部片常有十几个版本（不同画质 / 来源 / 路径）。不合并的话，搜索「霸王别姬」一页 60 张卡其实只有 4 部片，`?cat=movie` 一页也只有 27 部。结果集 ≤ 20000 条就整批拉回来用 `store.GroupPage` 合并再分页，**分页依据是部数**；超量则退回按原始条数翻页，并提示用评分 / 画质筛选收窄。合并键优先豆瓣 ID，没有就退化成「小写片名 + 年份」；同组里阿里云、画质更高、评分更高的当主条目。合并后第 1、2 页零重复标题。
+- **分页**：首页窗口 + 可跳页，最多 2000 页封顶。
+- **条目页**：带列表上下文。URL 里带 `q`/`cat`/`dir`/`src`/`min`/`qual`/`page`，因此能给出「返回搜索结果」和「上一条 / 下一条」（复用同一套排序再取一页）。提取码和分享链接都能一键复制，局域网 http 下走 `execCommand` 兜底。
+- **更新目录**：内网才能看到按钮，`POST /refresh` 后台跑；公网或 `PIANMU_PUBLIC=1` 时按钮不出现，POST 也 403。`GET /api/status` 轮询阶段（准备中 / 下载 index.zip / 导入目录 / 拉取分享挂载 / 就绪），完成后自动刷新页面。重复提交只会跑一次。没 JS 时退化成 303 整页跳转。进程内按 `PIANMU_REFRESH_INTERVAL`（默认每周；档位：每天 / 每 3 天 / 每周 / 每两周 / 每月 / 永不）在本地凌晨 `PIANMU_REFRESH_HOUR`（默认 3 点）自动拉同一套 index/update。选「永不」则只等内网手动更新。
+- **快捷键**：`/` 聚焦搜索，条目页 `←` `→` 切换上一条下一条。
+
 ## 本地（Windows）
 
 Go 在 `C:\Users\wufuh\sdk\go\bin`。模块走 `goproxy.cn`。PowerShell **不要用 `&&`**。
@@ -46,11 +59,11 @@ Go 在 `C:\Users\wufuh\sdk\go\bin`。模块走 `goproxy.cn`。PowerShell **不�
 ```powershell
 $env:PATH = "C:\Users\wufuh\sdk\go\bin;$env:PATH"
 $env:GOPROXY = "https://goproxy.cn,direct"
-go test ./internal/store ./internal/index
+go test ./internal/store ./internal/index ./internal/web
 go run ./cmd/pianmu
 ```
 
-打开 http://127.0.0.1:8787
+打开 http://127.0.0.1:8787（Windows 默认只绑回环，避免防火墙每次拦新的 `go run` exe）
 
 第一次启动会拉 `index.zip` 和 `update.zip`。默认 `PIANMU_INDEX_URL` 是 `tvv.tw` 镜像，失败再试 `PIANMU_INDEX_MIRRORS` / 内置后备（`ghproxy.net`、GitHub 等）。`gitproxy.click` 会跳广告，不要用。
 

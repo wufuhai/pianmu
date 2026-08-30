@@ -22,9 +22,36 @@ type BrowseOpts struct {
 	Category  string
 	Dir       string
 	Source    string
+	Quality   string
 	MinRating float64
 	Page      int
 	Limit     int
+	// NoFolders 跳过子目录统计。整批拉条目去合并时不需要，省一次两万行的扫描。
+	NoFolders bool
+}
+
+// QualityLabel 把画质筛选值显示成人话。
+func QualityLabel(q string) string {
+	switch q {
+	case "4k":
+		return "4K"
+	case "1080p":
+		return "1080p"
+	case "720p":
+		return "720p"
+	case "remux":
+		return "REMUX"
+	default:
+		return "不限画质"
+	}
+}
+
+// qualityPatterns 是画质筛选对应的路径匹配式。SQLite 的 LIKE 对 ASCII 默认不区分大小写。
+var qualityPatterns = map[string]string{
+	"4k":    "(path LIKE '%2160p%' OR path LIKE '%4k%')",
+	"1080p": "path LIKE '%1080p%'",
+	"720p":  "path LIKE '%720p%'",
+	"remux": "path LIKE '%remux%'",
 }
 
 func CategoryLabel(name string) string {
@@ -115,26 +142,45 @@ func DefaultSource(category string) string {
 	}
 }
 
+// ListPicks 取高分且有海报的条目。上限放宽是因为首页会按片合并去重后再截取。
 func (s *Store) ListPicks(limit int) ([]Item, error) {
-	if limit <= 0 || limit > 80 {
+	if limit <= 0 || limit > 400 {
 		limit = 40
+	}
+	where, args, err := s.withExclude(`COALESCE(source, 'aliyun') = 'aliyun'
+  AND CAST(rating AS REAL) BETWEEN 8 AND 10
+  AND poster != ''`, nil)
+	if err != nil {
+		return nil, err
 	}
 	rows, err := s.db.Query(`
 SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
 FROM items
-WHERE COALESCE(source, 'aliyun') = 'aliyun'
-  AND CAST(rating AS REAL) BETWEEN 8 AND 10
-  AND poster != ''
+WHERE `+where+`
 ORDER BY CAST(rating AS REAL) DESC
-LIMIT ?`, limit)
+LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
 	return scanItems(rows)
 }
 
+// BrowseCount 只取条数，用来决定能不能整批拉回来合并。
+func (s *Store) BrowseCount(opts BrowseOpts) (int, error) {
+	where, args := browseWhere(opts)
+	where, args, err := s.withExclude(where, args)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE `+where, args...).Scan(&n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
 func (s *Store) Browse(opts BrowseOpts) (folders []Folder, items []Item, total int, err error) {
-	if opts.Limit <= 0 || opts.Limit > 200 {
+	if opts.Limit <= 0 || opts.Limit > MaxFetch {
 		opts.Limit = 60
 	}
 	if opts.Page < 1 {
@@ -142,11 +188,15 @@ func (s *Store) Browse(opts BrowseOpts) (folders []Folder, items []Item, total i
 	}
 
 	where, args := browseWhere(opts)
+	where, args, err = s.withExclude(where, args)
+	if err != nil {
+		return nil, nil, 0, err
+	}
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE `+where, args...).Scan(&total); err != nil {
 		return nil, nil, 0, err
 	}
 
-	if opts.Page <= 1 {
+	if opts.Page <= 1 && !opts.NoFolders {
 		pathRows, qerr := s.db.Query(`SELECT path FROM items WHERE `+where+` LIMIT 20000`, args...)
 		if qerr != nil {
 			return nil, nil, 0, qerr
@@ -184,6 +234,9 @@ func browseWhere(opts BrowseOpts) (string, []any) {
 	if opts.MinRating > 0 {
 		parts = append(parts, "CAST(rating AS REAL) BETWEEN ? AND 10")
 		args = append(args, opts.MinRating)
+	}
+	if pat, ok := qualityPatterns[strings.ToLower(opts.Quality)]; ok {
+		parts = append(parts, pat)
 	}
 	if dir := strings.TrimSpace(opts.Dir); dir != "" && dir != "/" {
 		p := strings.Trim(NormalizePath(dir), "/")

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>已排除的路径 · pianmu</title>
+  <meta name="description" content="局域网内排除无效分享路径，搜索和浏览不再出现。">
+  {{template "libcss"}}
+  {{template "libjshead"}}
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="/"><span class="dot"></span><span class="txt">pianmu</span></a>
+      <form class="search" action="/" method="get">
+        <div class="search-field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+          <input type="search" name="q" placeholder="搜片名">
+          <button class="clear-btn" type="button" aria-label="清空">&times;</button>
+        </div>
+      </form>
+      <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
+        <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.4A8.5 8.5 0 1 1 9.6 4a6.8 6.8 0 0 0 10.4 10.4z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta" style="margin-top:1rem">
+      <a class="back" href="/"><span aria-hidden="true">←</span> 返回首页</a>
+    </p>
+    <h1 class="item-title">已排除的路径</h1>
+    <p class="hint">这些是社区索引的<strong>目录相对路径前缀</strong>，不是分享 URL。前缀下的条目不会再出现在搜索、浏览和高分推荐里。撤销或改路径只影响本机目录显示，不会改阿里云分享。只在内网可改。</p>
+
+    {{if .Excludes}}
+    <ul class="exclude-list">
+      {{range .Excludes}}
+      <li class="exclude">
+        <div class="stitle">{{if .Note}}{{.Note}}{{else}}排除{{end}}</div>
+        <div class="pref">{{.PathPrefix}}</div>
+        <div class="meta">{{.CreatedAt}}{{if .ShareID}} · 分享 {{.ShareID}}{{end}}</div>
+        {{if .ShareURL}}<div class="surl">对照分享 {{.ShareURL}}</div>{{end}}
+        <div class="acts">
+          <button type="button" class="btn" data-exclude-edit data-id="{{.ID}}" data-prefix="{{.PathPrefix}}" data-share="{{.ShareURL}}">修改路径</button>
+          <form action="/exclude" method="post">
+            <input type="hidden" name="action" value="undo">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="btn" type="submit">撤销排除</button>
+          </form>
+        </div>
+        <noscript>
+          <form class="exclude-form" action="/exclude" method="post">
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <label>要排除的目录路径
+              <input type="text" name="path_prefix" value="{{.PathPrefix}}" required autocomplete="off" spellcheck="false">
+            </label>
+            <button class="btn" type="submit">保存路径</button>
+          </form>
+        </noscript>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty">
+      <h3>还没有排除任何路径</h3>
+      <p>打开一条无效分享的条目，用「排除这个文件夹」即可。</p>
+      <div class="row"><a class="chip" href="/">回首页</a></div>
+    </div>
+    {{end}}
+  </main>
+
+  <dialog id="exclude-edit-dialog" class="exclude-dlg">
+    <form method="post" action="/exclude">
+      <h2>修改排除路径</h2>
+      <p>将按「目录相对路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
+      <p class="hint">匹配到的官方分享（只读对照，不是排除依据）：</p>
+      <div class="surl" data-share-url></div>
+      <label>要排除的目录路径
+        <input type="text" name="path_prefix" required autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint exclude-dlg-err" hidden></p>
+      <input type="hidden" name="action" value="update">
+      <input type="hidden" name="id" value="">
+      <div class="acts">
+        <button class="btn primary" type="submit">保存路径</button>
+        <button class="btn" type="submit" formmethod="dialog" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  {{template "libjs"}}
+</body>
+</html>
