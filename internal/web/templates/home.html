@@ -36,6 +36,9 @@
   <div class="manage-pop" id="manage-pop" hidden role="dialog" aria-label="目录设置">
     <div class="manage-rows">
       <div><span>上次更新</span><b>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</b></div>
+      {{if .PicksBuiltAt}}
+      <div><span>推荐刷新于</span><b>{{.PicksBuiltAt}}</b></div>
+      {{end}}
       {{if eq .RefreshInterval "off"}}
       <div><span>自动更新</span><b>已关闭</b></div>
       <p class="hint">只等手动点「更新目录」</p>
@@ -306,15 +309,21 @@
           {{range takeItems 6 .Categories}}
             <a class="chip" href="/?cat={{.Name}}">{{.Label}} <span class="n">{{.Count}}</span></a>
           {{end}}
+          <a class="chip" href="{{browseURL "comics" "/动漫/儿童" "aliyun" "" "" "" 1}}">儿童动画</a>
           <a class="chip" href="/?cat=movie&amp;qual=4k">4K 专区</a>
         </div>
       </section>
 
       <div class="sec-head">
         <h2>按分类浏览</h2>
-        <a class="more" href="/?cat=movie">先看电影 →</a>
+        <a class="more" href="{{browseURL "comics" "/动漫/儿童" "aliyun" "" "" "" 1}}">先看儿童动画 →</a>
       </div>
       <div class="cats">
+        <a class="cat" href="{{browseURL "comics" "/动漫/儿童" "aliyun" "" "" "" 1}}" style="--h:{{catAccent "儿童"}}">
+          <span class="bar"></span>
+          <div class="cl">儿童动画</div>
+          <div class="cn">动漫 · 适合带娃</div>
+        </a>
         {{range .Categories}}
           <a class="cat" href="/?cat={{.Name}}" style="--h:{{catAccent .Name}}">
             <span class="bar"></span>

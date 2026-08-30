@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestResolveShareLongestPrefix(t *testing.T) {
@@ -394,6 +395,66 @@ func TestExcludeFiltersSearchBrowsePicks(t *testing.T) {
 	n, err = st.SearchCount("某部")
 	if err != nil || n != 2 {
 		t.Fatalf("after undo count=%d err=%v", n, err)
+	}
+}
+
+func TestNeedsHomePicksRebuild(t *testing.T) {
+	now := time.Date(2026, 8, 30, 10, 0, 0, 0, time.Local)
+	if !NeedsHomePicksRebuild("", now) {
+		t.Fatal("empty needs rebuild")
+	}
+	if !NeedsHomePicksRebuild("2026-08-29 03:00:00", now) {
+		t.Fatal("yesterday needs rebuild")
+	}
+	if NeedsHomePicksRebuild("2026-08-30 03:00:00", now) {
+		t.Fatal("today should be fresh")
+	}
+}
+
+func TestRebuildHomePicks(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/有效/活着", Title: "活着", DoubanID: "1", Rating: "9.2", Poster: "https://img9.doubanio.com/p1.webp", Source: "aliyun"},
+		{Category: "daily", Path: "./每日更新/电影/新片", Title: "新片", DoubanID: "2", Rating: "8.8", Poster: "https://img9.doubanio.com/p2.webp", Source: "aliyun"},
+		{Category: "movie", Path: "./电影/4K REMUX/死盘", Title: "死盘", DoubanID: "3", Rating: "9.9", Poster: "https://img9.doubanio.com/p3.webp", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceShares([]Share{
+		{MountPath: "/电影/有效", Driver: "AliyundriveShare", ShareID: "good"},
+		{MountPath: "/每日更新", Driver: "AliyundriveShare", ShareID: "daily"},
+		{MountPath: "/", Driver: "AliyundriveShare", ShareID: "dead"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddExclude(Exclude{ShareID: "dead", PathPrefix: "/电影/4K REMUX", Note: "死"}); err != nil {
+		t.Fatal(err)
+	}
+	n, err := st.RebuildHomePicks(24)
+	if err != nil || n != 2 {
+		t.Fatalf("rebuild n=%d err=%v", n, err)
+	}
+	picks, err := st.ListHomePicks()
+	if err != nil || len(picks) != 2 {
+		t.Fatalf("list=%+v err=%v", picks, err)
+	}
+	for _, it := range picks {
+		if strings.Contains(it.Path, "死盘") {
+			t.Fatalf("dead share in picks: %+v", it)
+		}
+	}
+	built, err := st.HomePicksBuiltAt()
+	if err != nil || NeedsHomePicksRebuild(built, time.Now()) {
+		t.Fatalf("built_at=%q err=%v", built, err)
+	}
+	// EnsureHomePicks 同日不重算条数结构
+	again, err := st.EnsureHomePicks(time.Now(), 24)
+	if err != nil || len(again) != 2 {
+		t.Fatalf("ensure %+v err=%v", again, err)
 	}
 }
 

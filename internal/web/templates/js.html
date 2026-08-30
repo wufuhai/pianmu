@@ -62,33 +62,80 @@
       });
     });
 
-    /* ---------- 列表海报：进视野才加载，并发约 4 ---------- */
+    /* ---------- 列表海报：进视野才加载，并发约 4；本会话已成功/失败的 URL 不重打 ---------- */
     var lazies = document.querySelectorAll(".poster [data-poster]");
     if (lazies.length) {
       var MAX = 4;
       var active = 0;
       var queue = [];
+      var OK_KEY = "pianmu_poster_ok";
+      var FAIL_KEY = "pianmu_poster_fail";
+      var okSet = {};
+      var failSet = {};
+      try {
+        okSet = JSON.parse(sessionStorage.getItem(OK_KEY) || "{}") || {};
+        failSet = JSON.parse(sessionStorage.getItem(FAIL_KEY) || "{}") || {};
+      } catch (e) { okSet = {}; failSet = {}; }
+      function remember(map, key, storeKey) {
+        map[key] = 1;
+        try { sessionStorage.setItem(storeKey, JSON.stringify(map)); } catch (e) {}
+      }
 
-      function loadOne(el) {
-        var url = el.getAttribute("data-poster");
-        el.removeAttribute("data-poster");
-        active++;
+      function showImg(el, url, fromCache) {
         var img = new Image();
         img.alt = "";
         img.decoding = "async";
         img.referrerPolicy = "no-referrer";
+        if (fromCache) { img.classList.add("loaded"); }
         img.onload = function () {
+          remember(okSet, url, OK_KEY);
           if (el.parentNode) { el.parentNode.replaceChild(img, el); }
           img.classList.add("loaded");
           active--;
           pump();
         };
         img.onerror = function () {
+          remember(failSet, url, FAIL_KEY);
           el.classList.add("err");
           active--;
           pump();
         };
         img.src = url;
+      }
+
+      function loadOne(el) {
+        var url = el.getAttribute("data-poster");
+        el.removeAttribute("data-poster");
+        if (!url) { return; }
+        if (failSet[url]) {
+          el.classList.add("err");
+          return;
+        }
+        if (okSet[url]) {
+          // 本会话已拿到过：直接挂 src，走浏览器缓存，不占并发槽排队。
+          var img = new Image();
+          img.alt = "";
+          img.decoding = "async";
+          img.referrerPolicy = "no-referrer";
+          img.classList.add("loaded");
+          img.onerror = function () {
+            delete okSet[url];
+            try { sessionStorage.setItem(OK_KEY, JSON.stringify(okSet)); } catch (e) {}
+            remember(failSet, url, FAIL_KEY);
+            if (img.parentNode) {
+              var ph = document.createElement("span");
+              ph.className = "ph err";
+              ph.setAttribute("aria-hidden", "true");
+              ph.innerHTML = '<span class="ph-reel"></span>';
+              img.parentNode.replaceChild(ph, img);
+            }
+          };
+          if (el.parentNode) { el.parentNode.replaceChild(img, el); }
+          img.src = url;
+          return;
+        }
+        active++;
+        showImg(el, url, false);
       }
 
       function pump() {

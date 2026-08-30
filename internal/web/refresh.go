@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"pianmu/internal/store"
 )
 
 const (
@@ -317,6 +319,10 @@ func (s *Server) manageView(r *http.Request) map[string]any {
 	if updated == "" && !last.IsZero() {
 		updated = last.In(time.Local).Format("2006-01-02 15:04")
 	}
+	picksBuilt, _ := s.Store.HomePicksBuiltAt()
+	if len(picksBuilt) > 16 {
+		picksBuilt = picksBuilt[:16] // 显示到分钟
+	}
 	return map[string]any{
 		"CanManage":       s.canManage(r),
 		"Updated":         updated,
@@ -324,6 +330,7 @@ func (s *Server) manageView(r *http.Request) map[string]any {
 		"RefreshEvery":    intervalLabel(interval),
 		"RefreshInterval": intervalPreset(interval),
 		"RefreshHour":     hour,
+		"PicksBuiltAt":    picksBuilt,
 	}
 }
 
@@ -363,23 +370,44 @@ func (s *Server) maybeAutoRefresh(reason string) {
 	log.Printf("auto refresh started (%s) interval=%s hour=%d:00", reason, formatInterval(s.refreshInterval()), s.refreshHour())
 }
 
-// StartAutoRefresh 后台定时：到期后等本地凌晨窗口再拉，不挡启动。
+// StartAutoRefresh 后台定时：到期后等本地凌晨窗口再拉，不挡启动；顺带维护首页推荐快照。
 func (s *Server) StartAutoRefresh() {
+	s.StartHomePicks()
 	go s.autoRefreshLoop()
+}
+
+// maybeRebuildHomePicks 凌晨窗口内若今日尚无快照则重建；目录「永不」时也每天跑一次。
+func (s *Server) maybeRebuildHomePicks() {
+	now := time.Now()
+	if !inDawnWindow(now, s.refreshHour()) {
+		return
+	}
+	built, _ := s.Store.HomePicksBuiltAt()
+	n, _ := s.Store.HomePicksCount()
+	if n > 0 && !store.NeedsHomePicksRebuild(built, now) {
+		return
+	}
+	s.rebuildHomePicksAsync("dawn")
 }
 
 func (s *Server) autoRefreshLoop() {
 	if s.refreshInterval() <= 0 {
-		log.Print("auto refresh off (manual only)")
+		log.Print("auto refresh off (manual only); home picks still rebuild at dawn")
 	} else {
 		log.Printf("auto refresh every %s at %02d:00 local", formatInterval(s.refreshInterval()), s.refreshHour())
 	}
 	for {
 		s.maybeAutoRefresh("schedule")
+		s.maybeRebuildHomePicks()
 		now := time.Now()
 		interval := s.refreshInterval()
 		if interval <= 0 {
-			time.Sleep(time.Hour)
+			// 目录不自动时，仍每小时探一次凌晨推荐窗口。
+			wait := time.Hour
+			if inDawnWindow(now, s.refreshHour()) {
+				wait = 30 * time.Second
+			}
+			time.Sleep(wait)
 			continue
 		}
 		n, _ := s.Store.Count()

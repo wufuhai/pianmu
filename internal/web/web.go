@@ -79,6 +79,9 @@ type Server struct {
 	prog           *progress
 	autoMu         sync.Mutex
 	autoAttemptDay string
+
+	picksMu       sync.Mutex
+	picksBuilding bool
 }
 
 func New(st *store.Store, fetcher *index.Fetcher, dataDir string) (*Server, error) {
@@ -274,17 +277,8 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		items, folders, total, rawTotal, grouped = res.Items, res.Folders, res.Total, res.RawTotal, res.Grouped
 		crumbs = dirCrumbs(qq)
 	default:
-		// 首页推荐只放主条目：同一部片的不同版本收成一张卡，避免海报墙被重复刷屏。
-		raw, qerr := s.Store.ListPicks(200)
-		err = qerr
-		groups := store.GroupItems(raw)
-		picks = make([]store.Item, 0, 24)
-		for _, g := range groups {
-			picks = append(picks, g.Primary)
-			if len(picks) >= 24 {
-				break
-			}
-		}
+		// 半动态：有快照直接读；空表才同步重建；隔日过期则先吐旧快照再后台重算。
+		picks, err = s.homePicks()
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -713,7 +707,60 @@ func (s *Server) Refresh() error {
 		return err
 	}
 	log.Printf("index refreshed version=%s items=%d shares=%d", ver, n, shares)
+	s.rebuildHomePicks("catalog")
 	return nil
+}
+
+// homePicks 读半动态缓存：冷启动空表同步算一次；有数据则立刻返回，隔日再异步刷新。
+func (s *Server) homePicks() ([]store.Item, error) {
+	picks, err := s.Store.ListHomePicks()
+	if err != nil {
+		return nil, err
+	}
+	if len(picks) == 0 {
+		return s.Store.EnsureHomePicks(time.Now(), store.DefaultHomePicksLimit)
+	}
+	built, _ := s.Store.HomePicksBuiltAt()
+	if store.NeedsHomePicksRebuild(built, time.Now()) {
+		s.rebuildHomePicksAsync("stale")
+	}
+	return picks, nil
+}
+
+func (s *Server) rebuildHomePicks(reason string) {
+	s.picksMu.Lock()
+	if s.picksBuilding {
+		s.picksMu.Unlock()
+		return
+	}
+	s.picksBuilding = true
+	s.picksMu.Unlock()
+	defer func() {
+		s.picksMu.Lock()
+		s.picksBuilding = false
+		s.picksMu.Unlock()
+	}()
+	n, err := s.Store.RebuildHomePicks(store.DefaultHomePicksLimit)
+	if err != nil {
+		log.Printf("home picks rebuild failed (%s): %v", reason, err)
+		return
+	}
+	log.Printf("home picks rebuilt %d (%s)", n, reason)
+}
+
+func (s *Server) rebuildHomePicksAsync(reason string) {
+	go s.rebuildHomePicks(reason)
+}
+
+// StartHomePicks 启动时若无今日快照则后台重建，不挡监听。
+func (s *Server) StartHomePicks() {
+	go func() {
+		built, _ := s.Store.HomePicksBuiltAt()
+		n, _ := s.Store.HomePicksCount()
+		if n == 0 || store.NeedsHomePicksRebuild(built, time.Now()) {
+			s.rebuildHomePicks("startup")
+		}
+	}()
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data any) {
