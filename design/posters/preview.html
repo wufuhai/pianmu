@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>片目 · 分类默认海报素材</title>
+<style>
+  :root {
+    --bg: #0D0F12; --surface: #16191E; --surface-2: #1F242B;
+    --line: rgba(255,255,255,.07); --text: #E8EAED; --muted: #9AA0A8;
+    --acc: #2F6BFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 2.2rem 1.4rem 3rem;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 .3rem; letter-spacing: .02em; }
+  .sub { color: var(--muted); font-size: .85rem; margin: 0 0 2rem; }
+  .sub code { color: var(--text); background: var(--surface-2); padding: .1em .35em; border-radius: 4px; font-size: .8em; }
+  h2 { font-size: 1rem; margin: 2.4rem 0 1rem; color: var(--text); display: flex; align-items: center; gap: .6rem; }
+  h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--acc); }
+  .grid { display: flex; flex-wrap: wrap; gap: 1.2rem; }
+  .cell { text-align: center; }
+  .cell img { width: 150px; aspect-ratio: 2/3; border-radius: 10px; display: block; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .cell figcaption { margin-top: .5rem; font-size: .78rem; color: var(--muted); }
+  .cell figcaption b { color: var(--text); font-weight: 600; }
+
+  /* 模拟站内卡片 */
+  .cards { display: flex; flex-wrap: wrap; gap: 14px; }
+  .card { width: 138px; }
+  .poster { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 2/3; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .poster::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.35));
+  }
+  .card .t { margin-top: .45rem; font-size: .78rem; line-height: 1.4;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .card .r { font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .sizes { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+  .sizes img { border-radius: 6px; display: block; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  .sizes figcaption { text-align: center; font-size: .7rem; color: var(--muted); margin-top: .4rem; }
+
+  table { border-collapse: collapse; width: 100%; font-size: .82rem; }
+  th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: .75rem; }
+  td code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; color: var(--text); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>片目 · 分类默认海报素材</h1>
+  <p class="sub">规格 <code>200×300 (2:3)</code> · SVG · 与站内 <code>.ph</code> 占位符同视觉语言（胶片齿孔条 + 扫描线 + 暖白 <code>#f4efe6</code>）· 尚未接入代码</p>
+
+  <h2>全套七张</h2>
+  <div class="grid">
+    <figure class="cell"><img src="ph-movie.svg" alt="电影"><figcaption><b>电影</b><br>ph-movie.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-tv.svg" alt="电视剧"><figcaption><b>电视剧</b><br>ph-tv.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-docu.svg" alt="纪录片"><figcaption><b>纪录片</b><br>ph-docu.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-reality.svg" alt="真人秀"><figcaption><b>真人秀</b><br>ph-reality.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-comics.svg" alt="漫画"><figcaption><b>漫画</b><br>ph-comics.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-video.svg" alt="综合视频"><figcaption><b>综合视频</b><br>ph-video.svg</figcaption></figure>
+    <figure class="cell"><img src="ph-unknown.svg" alt="未分类"><figcaption><b>未分类</b><br>ph-unknown.svg</figcaption></figure>
+  </div>
+
+  <h2>列表小尺寸检查（≤100px 可辨识度）</h2>
+  <div class="sizes">
+    <figure><img src="ph-movie.svg" style="width:64px" alt=""><figcaption>64px</figcaption></figure>
+    <figure><img src="ph-tv.svg" style="width:82px" alt=""><figcaption>82px</figcaption></figure>
+    <figure><img src="ph-docu.svg" style="width:100px" alt=""><figcaption>100px</figcaption></figure>
+    <figure><img src="ph-reality.svg" style="width:118px" alt=""><figcaption>118px</figcaption></figure>
+  </div>
+
+  <h2>卡片实景模拟（138px 桌面栏宽）</h2>
+  <div class="cards">
+    <div class="card">
+      <div class="poster"><img src="ph-movie.svg" alt=""></div>
+      <div class="t">少年派的奇幻漂流</div><div class="r">8.0 · 2012</div>
+    </div>
+    <div class="card">
+      <div class="poster"><img src="ph-tv.svg" alt=""></div>
+      <div class="t">漫长的季节</div><div class="r">9.4 · 2023</div>
+    </div>
+    <div class="card">
+      <div class="poster"><img src="ph-docu.svg" alt=""></div>
+      <div class="t">蓝色星球 第二季</div><div class="r">9.8 · 2017</div>
+    </div>
+    <div class="card">
+      <div class="poster"><img src="ph-reality.svg" alt=""></div>
+      <div class="t">种地吧 第二季</div><div class="r">9.0 · 2024</div>
+    </div>
+    <div class="card">
+      <div class="poster"><img src="ph-comics.svg" alt=""></div>
+      <div class="t">灌篮高手</div><div class="r">9.1 · 1993</div>
+    </div>
+    <div class="card">
+      <div class="poster"><img src="ph-video.svg" alt=""></div>
+      <div class="t">华语经典演唱会修复合集</div><div class="r">8.6</div>
+    </div>
+  </div>
+
+  <h2>色相规划</h2>
+  <table>
+    <tr><th>分类</th><th>文件</th><th>色相</th><th>图形符号</th></tr>
+    <tr><td><span class="sw" style="background:hsl(222,45%,46%)"></span>电影</td><td><code>ph-movie.svg</code></td><td>品牌蓝 222°</td><td>场记板</td></tr>
+    <tr><td><span class="sw" style="background:hsl(185,45%,42%)"></span>电视剧</td><td><code>ph-tv.svg</code></td><td>青 185°</td><td>天线电视</td></tr>
+    <tr><td><span class="sw" style="background:hsl(150,40%,40%)"></span>纪录片</td><td><code>ph-docu.svg</code></td><td>自然绿 150°</td><td>地球仪</td></tr>
+    <tr><td><span class="sw" style="background:hsl(335,45%,46%)"></span>真人秀</td><td><code>ph-reality.svg</code></td><td>玫红 335°</td><td>五角星</td></tr>
+    <tr><td><span class="sw" style="background:hsl(265,45%,50%)"></span>漫画</td><td><code>ph-comics.svg</code></td><td>紫 265°</td><td>对话气泡</td></tr>
+    <tr><td><span class="sw" style="background:hsl(38,60%,50%)"></span>综合视频</td><td><code>ph-video.svg</code></td><td>琥珀 38°</td><td>播放键</td></tr>
+    <tr><td><span class="sw" style="background:hsl(222,60%,52%)"></span>未分类</td><td><code>ph-unknown.svg</code></td><td>品牌蓝（弱化）</td><td>「目」品牌字形</td></tr>
+  </table>
+</div>
+</body>
+</html>

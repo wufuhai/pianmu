@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="片目 单色标识">
+  <title>片目单色字形（currentColor，用于顶栏品牌位与水印）</title>
+  <defs>
+    <mask id="mo-m">
+      <rect x="4" y="4" width="24" height="24" rx="4.5" fill="#ffffff"/>
+      <rect x="8" y="9.6" width="16" height="4.8" rx="2.4" fill="#000000"/>
+      <rect x="8" y="17.6" width="16" height="4.8" rx="2.4" fill="#000000"/>
+    </mask>
+  </defs>
+  <g mask="url(#mo-m)">
+    <rect x="0" y="0" width="32" height="32" fill="currentColor"/>
+  </g>
+</svg>

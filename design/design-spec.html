@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>片目 pianmu · 界面设计规范 v1.0</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --bg-soft: #eceef2; --surface: #fff; --surface-2: #f7f8fa;
+    --line: #dfe3e9; --line-soft: #e9ecf1;
+    --text: #16191d; --text-dim: #4a525c; --muted: #6f7885;
+    --acc: #2f6bff; --acc-soft: rgba(47,107,255,.12);
+    --good: #12a06f; --warn: #b7791f; --danger: #d64545;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+    font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.25rem 5rem; }
+  a { color: var(--acc); text-decoration: none; }
+  code { font-family: var(--mono); font-size: .85em; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 5px; padding: .08em .35em; }
+
+  /* 封面 */
+  .cover { padding: 4rem 0 2.5rem; border-bottom: 1px solid var(--line); margin-bottom: 2.5rem; }
+  .cover .lockup { display: flex; align-items: center; gap: 1.1rem; flex-wrap: wrap; }
+  .cover h1 { font-size: 2rem; margin: 1.2rem 0 .4rem; letter-spacing: .02em; }
+  .cover .sub { color: var(--muted); max-width: 42rem; }
+  .cover .meta { margin-top: 1.2rem; color: var(--muted); font-size: .84rem; display: flex; gap: 1.2rem; flex-wrap: wrap; }
+
+  h2.sec { font-size: 1.3rem; margin: 3.2rem 0 .3rem; letter-spacing: -.01em; }
+  h2.sec .no { color: var(--acc); font-family: var(--mono); font-size: 1rem; margin-right: .5rem; }
+  .sec-desc { color: var(--muted); margin: 0 0 1.2rem; max-width: 46rem; }
+  h3 { font-size: 1.02rem; margin: 1.8rem 0 .6rem; }
+  p.note { color: var(--text-dim); font-size: .9rem; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 1.25rem; margin: .8rem 0 1.4rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .8rem; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .6rem 0 1rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .8rem; letter-spacing: .02em; }
+  th, td { padding: .5rem .6rem; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  td code { white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 色板 */
+  .swatch { border-radius: 10px; border: 1px solid var(--line-soft); overflow: hidden; background: var(--surface); }
+  .swatch .chip { height: 64px; }
+  .swatch .info { padding: .6rem .7rem .7rem; }
+  .swatch .nm { font-weight: 650; font-size: .86rem; }
+  .swatch .hx { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+  .swatch .use { font-size: .78rem; color: var(--text-dim); margin-top: .15rem; }
+
+  /* 暗色展示面板 */
+  .dark-panel { background: #0d0f12; border: 1px solid #2a3038; border-radius: var(--radius); padding: 1.25rem; }
+  .dark-panel h4 { color: #e9edf2; margin: 0 0 .8rem; font-size: .95rem; }
+  .dark-panel .note-d { color: #8792a0; font-size: .84rem; margin: 0 0 .9rem; }
+
+  /* logo 展示 */
+  .logo-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+  .logo-cell { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 10px; padding: 1.6rem 1rem; display: flex; align-items: center; justify-content: center; min-height: 150px; }
+  .logo-cell.dark { background: #14171c; border-color: #2a3038; }
+  .logo-cell.grad { background: linear-gradient(135deg, #1c2b55, #0d0f12); border-color: #2a3038; }
+  .logo-cell .cap { display: block; width: 100%; text-align: center; color: var(--muted); font-size: .78rem; margin-top: .9rem; }
+  .logo-cell.dark .cap, .logo-cell.grad .cap { color: #8792a0; }
+
+  /* 线框 mock */
+  .mockrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.4rem; }
+  .phone { width: 100%; max-width: 250px; margin: 0 auto; }
+  .phone .frame { background: var(--surface); border: 1.5px solid #c9d0da; border-radius: 22px; padding: .55rem .55rem .8rem; box-shadow: 0 10px 30px rgba(20,28,40,.10); }
+  .phone .scr { background: var(--bg); border-radius: 16px; overflow: hidden; font-size: 0; }
+  .phone .cap { text-align: center; color: var(--muted); font-size: .82rem; margin-top: .6rem; }
+  .mb { display: block; background: var(--line); border-radius: 4px; }
+  .m-top { display: flex; align-items: center; gap: .3rem; padding: .5rem .55rem; background: var(--surface); border-bottom: 1px solid var(--line-soft); }
+  .m-top .mb { background: var(--acc); width: 14px; height: 14px; border-radius: 4px; }
+  .m-top .mb.t { background: var(--line); flex: 1; height: 10px; border-radius: 5px; }
+  .m-hero { padding: .9rem .55rem .6rem; text-align: center; }
+  .m-hero .mb { margin: 0 auto; }
+  .m-search { height: 22px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); margin: .5rem .2rem; }
+  .m-chips { display: flex; gap: .25rem; padding: 0 .55rem .5rem; }
+  .m-chips .mb { height: 12px; border-radius: 6px; flex: 1; background: var(--surface-2); }
+  .m-cats { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; padding: 0 .55rem .6rem; }
+  .m-cats .mb { height: 30px; border-radius: 8px; background: var(--surface); }
+  .m-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .3rem; padding: 0 .55rem .7rem; }
+  .m-grid .mb { aspect-ratio: 2/3; border-radius: 6px; background: var(--surface); border: 1px solid var(--line-soft); }
+  .m-grid .mb.hot { background: linear-gradient(160deg, hsl(210 45% 80%), hsl(210 30% 90%)); }
+  .m-crumb { padding: .5rem .55rem .3rem; display: flex; gap: .25rem; }
+  .m-crumb .mb { height: 8px; border-radius: 4px; background: var(--line); }
+  .m-filters { margin: .2rem .55rem .5rem; border: 1px solid var(--line-soft); border-radius: 8px; padding: .35rem .4rem; background: var(--surface); display: grid; gap: .25rem; }
+  .m-filters .mb { height: 10px; border-radius: 5px; background: var(--surface-2); }
+  .m-detail { padding: .6rem .55rem; }
+  .m-detail .row { display: flex; gap: .45rem; }
+  .m-detail .post { width: 34%; aspect-ratio: 2/3; border-radius: 8px; background: linear-gradient(160deg, hsl(210 40% 78%), hsl(210 25% 88%)); }
+  .m-detail .txt { flex: 1; display: grid; gap: .3rem; align-content: start; }
+  .m-detail .txt .mb { border-radius: 4px; }
+  .m-detail .share { margin-top: .5rem; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--surface); padding: .45rem; }
+  .m-detail .share .mb { height: 9px; border-radius: 4px; }
+  .m-pager { display: flex; gap: .25rem; justify-content: center; padding: .4rem 0 .7rem; }
+  .m-pager .mb { width: 24px; height: 20px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line-soft); }
+  .m-pager .mb.on { background: var(--acc); border-color: var(--acc); }
+
+  /* 组件示范 */
+  .demo-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 999px; font-size: .84rem; background: var(--surface); color: var(--text-dim); margin: 0 .3rem .4rem 0; }
+  .demo-chip.on { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); font-weight: 600; }
+  .demo-badge-src { display: inline-block; padding: .1rem .38rem; border-radius: 6px; font-size: .7rem; font-weight: 650; margin: 0 .25rem .3rem 0; }
+  .demo-btn { display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: .5rem .8rem; font-size: .88rem; font-weight: 550; margin: 0 .3rem .4rem 0; }
+  .demo-btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 650; }
+
+  pre { background: #0d0f12; color: #e9edf2; border-radius: 10px; padding: 1rem 1.1rem; overflow: auto; font-size: .82rem; line-height: 1.55; font-family: var(--mono); }
+  pre .c { color: #8792a0; }
+  pre .k { color: #6ea8fe; }
+
+  .foot { margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+  @media (max-width: 640px) { .cover { padding-top: 2.5rem; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- ============ 封面 ============ -->
+  <section class="cover">
+    <div class="lockup">
+      <svg width="88" height="88" viewBox="0 0 64 64" aria-label="片目 logo">
+        <defs>
+          <linearGradient id="cv-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#6EA8FE"/>
+          </linearGradient>
+          <mask id="cv-m">
+            <rect x="16" y="16" width="32" height="32" rx="6" fill="#fff"/>
+            <rect x="20" y="23" width="24" height="6" rx="3" fill="#000"/>
+            <rect x="20" y="35" width="24" height="6" rx="3" fill="#000"/>
+          </mask>
+        </defs>
+        <rect width="64" height="64" rx="15" fill="url(#cv-g)"/>
+        <g mask="url(#cv-m)"><rect x="12" y="12" width="40" height="40" fill="#fff"/></g>
+      </svg>
+      <div>
+        <div style="font-size:1.6rem;font-weight:700;letter-spacing:.08em">片目</div>
+        <div style="font-size:.8rem;font-weight:600;letter-spacing:.32em;color:var(--muted)">pianmu</div>
+      </div>
+    </div>
+    <h1>界面设计规范</h1>
+    <p class="sub">局域网影视目录的「薄层」：检索、浏览、给出官方分享。本规范基于现有实现（<code>internal/web/templates</code>）整理成体系，供后续迭代保持一致。</p>
+    <div class="meta">
+      <span>版本 v1.0</span><span>2026-08-30</span><span>适配：暗色默认 + 亮色跟随系统</span><span>交付：design/logo/*.svg + 本页</span>
+    </div>
+  </section>
+
+  <!-- ============ 01 Logo ============ -->
+  <h2 class="sec"><span class="no">01</span>品牌标识</h2>
+  <p class="sec-desc"><b>概念：「目」即胶片。</b>「目」是眼睛的象形字，而它的字形——外框加两横——正好是三条胶片画格。一个图形同时读出「片目」（眼睛挑片）与「影视目录」（胶片格），无需任何装饰就能讲清产品。</p>
+
+  <div class="logo-stage">
+    <div class="logo-cell">
+      <div>
+        <svg width="96" height="96" viewBox="0 0 64 64"><defs><linearGradient id="a1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#6EA8FE"/></linearGradient><mask id="m1"><rect x="16" y="16" width="32" height="32" rx="6" fill="#fff"/><rect x="20" y="23" width="24" height="6" rx="3" fill="#000"/><rect x="20" y="35" width="24" height="6" rx="3" fill="#000"/></mask></defs><rect width="64" height="64" rx="15" fill="url(#a1)"/><g mask="url(#m1)"><rect x="12" y="12" width="40" height="40" fill="#fff"/></g></svg>
+        <span class="cap">主标识 · <code>pianmu-mark.svg</code></span>
+      </div>
+    </div>
+    <div class="logo-cell dark">
+      <div>
+        <svg width="96" height="96" viewBox="0 0 64 64"><defs><linearGradient id="a2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#6EA8FE"/></linearGradient><mask id="m2"><rect x="16" y="16" width="32" height="32" rx="6" fill="#fff"/><rect x="20" y="23" width="24" height="6" rx="3" fill="#000"/><rect x="20" y="35" width="24" height="6" rx="3" fill="#000"/></mask></defs><rect width="64" height="64" rx="15" fill="url(#a2)"/><g mask="url(#m2)"><rect x="12" y="12" width="40" height="40" fill="#fff"/></g></svg>
+        <span class="cap">暗色页面同样成立（图标自带底）</span>
+      </div>
+    </div>
+    <div class="logo-cell">
+      <div>
+        <svg width="96" height="96" viewBox="0 0 32 32" style="color:#16191d"><defs><mask id="m3"><rect x="4" y="4" width="24" height="24" rx="4.5" fill="#fff"/><rect x="8" y="9.6" width="16" height="4.8" rx="2.4" fill="#000"/><rect x="8" y="17.6" width="16" height="4.8" rx="2.4" fill="#000"/></mask></defs><g mask="url(#m3)"><rect width="32" height="32" fill="currentColor"/></g></svg>
+        <span class="cap">单色字形 · <code>pianmu-mark-mono.svg</code>（currentColor）</span>
+      </div>
+    </div>
+    <div class="logo-cell grad">
+      <div>
+        <svg width="240" height="60" viewBox="0 0 320 80"><defs><linearGradient id="a4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#6EA8FE"/></linearGradient><mask id="m4"><rect x="14" y="14" width="28" height="28" rx="5" fill="#fff"/><rect x="17.5" y="20" width="21" height="5.2" rx="2.6" fill="#000"/><rect x="17.5" y="30.6" width="21" height="5.2" rx="2.6" fill="#000"/></mask></defs><rect x="8" y="8" width="40" height="40" rx="10" fill="url(#a4)"/><g mask="url(#m4)"><rect x="4" y="4" width="48" height="48" fill="#fff"/></g><text x="64" y="38" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="30" font-weight="700" letter-spacing="0.08em" fill="#E9EDF2">片目</text><text x="66" y="58" font-family="'Segoe UI',sans-serif" font-size="11.5" font-weight="600" letter-spacing="0.32em" fill="#8792A0">pianmu</text></svg>
+        <span class="cap">横版组合 · <code>pianmu-logo-dark.svg</code></span>
+      </div>
+    </div>
+  </div>
+
+  <h3>结构与比例</h3>
+  <table>
+    <tr><th>元素</th><th>规格</th><th>说明</th></tr>
+    <tr><td>图形网格</td><td class="num">64 × 64，外框圆角 rx 15</td><td>App 图标 / 大尺寸展示用比例</td></tr>
+    <tr><td>「目」字形</td><td class="num">32 × 32 居中，rx 6，两条镂空缝 24 × 6（rx 3）</td><td>缝的 y 位置 23 / 35，保证三格等高的胶片感</td></tr>
+    <tr><td>渐变</td><td><code>#2F6BFF → #6EA8FE</code>，135°</td><td>与站内强调色 token 同源：亮色 <code>--acc</code> 起点为深端</td></tr>
+    <tr><td>最小尺寸</td><td class="num">20px（顶栏）/ 16px（favicon）</td><td>16px 时缝隙仍可辨；更小用 favicon.svg（缝隙加粗比例）</td></tr>
+    <tr><td>安全边距</td><td class="num">≥ 图标尺寸的 1/8</td><td>即 64px 图标四周留 8px 净空</td></tr>
+  </table>
+
+  <p class="note"><b>用法规矩：</b>① 单色字形仅用 <code>currentColor</code>，跟随文字色，不单独指定颜色；② 渐变方向固定左上→右下，不旋转；③ 不加投影、描边、发光等特效；④ 不拉伸变形、不改缝隙数量——「目」就是两横，加一横变成「且」，语义就错了。</p>
+
+  <!-- ============ 02 色彩 ============ -->
+  <h2 class="sec"><span class="no">02</span>配色方案</h2>
+  <p class="sec-desc">沿用现有双主题 token，正式定名。原则：<b>暗色为默认</b>（家庭影院场景夜间使用多），亮色跟随系统；强调色只有一个蓝，来源徽标色是「数据色」不算品牌色。</p>
+
+  <h3>品牌色</h3>
+  <div class="grid3">
+    <div class="swatch"><div class="chip" style="background:linear-gradient(135deg,#2F6BFF,#6EA8FE)"></div><div class="info"><div class="nm">片目蓝 Pianmu Blue</div><div class="hx">#2F6BFF → #6EA8FE</div><div class="use">品牌渐变：logo、主按钮、选中态</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#2F6BFF"></div><div class="info"><div class="nm">深端（亮色主题强调）</div><div class="hx">#2F6BFF · acc</div><div class="use">亮色下的链接 / 主按钮 / 焦点环</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#6EA8FE"></div><div class="info"><div class="nm">浅端（暗色主题强调）</div><div class="hx">#6EA8FE · acc</div><div class="use">暗色下的链接 / 主按钮 / 焦点环</div></div></div>
+  </div>
+
+  <h3>暗色主题（默认）</h3>
+  <div class="dark-panel">
+    <h4>背景层级 → 前景</h4>
+    <p class="note-d">bg → bg-soft → surface → surface-2 四级灰阶，逐级抬升 1~2 个明度，保证海报、卡片、弹层有清晰的前后关系。</p>
+    <div class="grid4">
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#0d0f12;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">bg 页面底</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#0D0F12</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#181c22;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">surface 卡片</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#181C22</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#1f242b;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">surface-2 悬浮</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#1F242B</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#2a3038;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">line 描边</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#2A3038</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#e9edf2;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">text 正文</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#E9EDF2</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#b3bcc7;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">text-dim 次要</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#B3BCC7</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#8792a0;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">muted 弱化</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#8792A0</div></div></div>
+      <div class="swatch" style="background:#181c22;border-color:#2a3038"><div style="height:48px;background:#6ea8fe;border-radius:8px 8px 0 0"></div><div style="padding:.5rem .6rem"><div style="font-size:.82rem;font-weight:600;color:#e9edf2">acc 强调</div><div style="font-family:var(--mono);font-size:.74rem;color:#8792a0">#6EA8FE</div></div></div>
+    </div>
+  </div>
+
+  <h3>亮色主题</h3>
+  <div class="grid4">
+    <div class="swatch"><div class="chip" style="background:#f5f6f8"></div><div class="info"><div class="nm">bg</div><div class="hx">#F5F6F8</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#eceef2"></div><div class="info"><div class="nm">bg-soft</div><div class="hx">#ECEEF2</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#ffffff;border-bottom:1px solid var(--line)"></div><div class="info"><div class="nm">surface</div><div class="hx">#FFFFFF</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#16191d"></div><div class="info"><div class="nm">text</div><div class="hx">#16191D</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#4a525c"></div><div class="info"><div class="nm">text-dim</div><div class="hx">#4A525C</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#6f7885"></div><div class="info"><div class="nm">muted</div><div class="hx">#6F7885</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#dfe3e9"></div><div class="info"><div class="nm">line</div><div class="hx">#DFE3E9</div></div></div>
+    <div class="swatch"><div class="chip" style="background:#2f6bff"></div><div class="info"><div class="nm">acc</div><div class="hx">#2F6BFF</div></div></div>
+  </div>
+
+  <h3>语义色与来源色</h3>
+  <table>
+    <tr><th>色</th><th>暗色值</th><th>亮色值</th><th>用途</th></tr>
+    <tr><td><span class="demo-badge-src" style="background:#4EC9A0;color:#052a1e">good</span></td><td><code>#4EC9A0</code></td><td><code>#12A06F</code></td><td>画质徽标（4K / REMUX）、成功</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:#FFCA6B;color:#3a2a06">warn</span></td><td><code>#FFCA6B</code></td><td><code>#B7791F</code></td><td>评分徽标、提醒</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:#FF7A7A;color:#2a0505">danger</span></td><td><code>#FF7A7A</code></td><td><code>#D64545</code></td><td>排除按钮、错误</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:rgba(110,168,254,.88);color:#08111f">阿里云</span></td><td colspan="2">品牌蓝系 · 徽标底色 <code>rgba(110,168,254,.88)</code></td><td>来源徽标（与品牌色同族）</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:rgba(255,202,107,.9);color:#3a2a06">115</span></td><td colspan="2"><code>rgba(255,202,107,.9)</code></td><td>来源徽标</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:rgba(78,201,160,.92);color:#052a1e">PikPak</span></td><td colspan="2"><code>rgba(78,201,160,.92)</code></td><td>来源徽标</td></tr>
+    <tr><td><span class="demo-badge-src" style="background:rgba(196,160,255,.92);color:#20103a">夸克</span></td><td colspan="2"><code>rgba(196,160,255,.92)</code></td><td>来源徽标</td></tr>
+  </table>
+  <p class="note">分类卡片左缘彩条用 <code>hsl(var(--h) 68% 58%)</code>（亮色 62% / 52%），<code>--h</code> 由分类名哈希得到——这是内容彩蛋，不是品牌色，新增分类自动获得，无需维护。</p>
+
+  <!-- ============ 03 字体 ============ -->
+  <h2 class="sec"><span class="no">03</span>字体方案</h2>
+  <p class="sec-desc">定位是局域网自托管工具，<b>零 webfont、纯系统字体栈</b>：中文环境渲染 PingFang / 雅黑，西文回退 Segoe UI；数字与路径用等宽栈。不加载任何远程字体，和「薄层、不上传、不依赖外部」的产品哲学一致。</p>
+
+  <div class="panel">
+    <table>
+      <tr><th>层级</th><th>字号 / 行高</th><th>字重</th><th>字体栈</th><th>用于</th></tr>
+      <tr><td>Display（hero h1）</td><td class="num">clamp(1.5rem, 4.4vw, 2.1rem) / 1.2</td><td class="num">700</td><td rowspan="6">界面栈（见下）</td><td>首页「片目」大标题</td></tr>
+      <tr><td>H2 区块标题</td><td class="num">1.05rem / 1.4</td><td class="num">680</td><td>「按分类浏览」「高分随便看看」</td></tr>
+      <tr><td>H3 / 条目标题</td><td class="num">clamp(1.25rem, 3.4vw, 1.7rem)</td><td class="num">700</td><td>详情页片名</td></tr>
+      <tr><td>Body</td><td class="num">15px / 1.55</td><td class="num">400</td><td>正文、卡片名（卡片名 .87rem）</td></tr>
+      <tr><td>Caption</td><td class="num">.74–.84rem / 1.4</td><td class="num">400–600</td><td>副标题、徽标、统计、hint</td></tr>
+      <tr><td>Numeric</td><td colspan="2"><code>font-variant-numeric: tabular-nums</code></td><td>评分、条数、页码——列表滚动时不跳动</td></tr>
+      <tr><td>Mono（路径 / 提取码）</td><td class="num">.82–1.05rem</td><td class="num">400–700</td><td><code>ui-monospace, SFMono-Regular, Menlo, Consolas</code></td><td>分享路径、提取码（提取码放大 + 字距 .12em 便于照抄）</td></tr>
+    </table>
+    <pre><span class="c">/* 界面栈：中文优先，西文数字自动回退 Segoe UI 系 */</span>
+font-family: -apple-system, BlinkMacSystemFont, <span class="k">"Segoe UI"</span>, <span class="k">"PingFang SC"</span>,
+  <span class="k">"Hiragino Sans GB"</span>, <span class="k">"Microsoft YaHei"</span>, <span class="k">"Source Han Sans SC"</span>, sans-serif;</pre>
+  </div>
+
+  <p class="note"><b>字重纪律：</b>站内使用 400 / 550 / 600 / 640 / 650 / 680 / 700 的可变字重刻度（系统栈在 macOS/iOS 上是可变字体，Windows 雅黑会取整到 400/700，可接受）。品牌名「片目」顶栏用 750 + 字距 .06em，是全站唯一带字距的中文文字——让名字像 logo 一样被认出。</p>
+
+  <!-- ============ 04 布局 ============ -->
+  <h2 class="sec"><span class="no">04</span>移动优先布局</h2>
+  <p class="sec-desc">使用场景是手机在局域网 Wi-Fi 下快速搜片 → 打开分享。布局按 <b>手机竖屏为基准（375px）设计，向上增强</b>：≤380 两列海报、≤760 三列 + 顶栏工具收敛、桌面自适应填充（minmax 138px）。核心原则：拇指可达、单手可完成「搜 → 看 → 复制 → 打开」全流程。</p>
+
+  <h3>断点</h3>
+  <table>
+    <tr><th>断点</th><th>宽度</th><th>海报网格</th><th>布局变化</th></tr>
+    <tr><td>窄手机（基准）</td><td class="num">≤380px</td><td class="num">2 列</td><td>所有触控目标 44px；设置变底部抽屉</td></tr>
+    <tr><td>手机</td><td class="num">≤760px</td><td class="num">3 列</td><td>分类卡 2 列；筛选 chips 横滑不换行；快速入口横滑</td></tr>
+    <tr><td>平板 / 桌面</td><td class="num">761px+</td><td class="num">auto-fill 138px（4–8 列）</td><td>顶栏展开搜索框；设置弹层改为下拉面板</td></tr>
+    <tr><td>容器上限</td><td class="num">1240px</td><td>—</td><td>内容居中，两侧留白</td></tr>
+  </table>
+
+  <h3>三个核心页面的竖屏结构</h3>
+  <div class="mockrow">
+    <div class="phone">
+      <div class="frame"><div class="scr">
+        <div class="m-top"><span class="mb"></span><span class="mb t"></span></div>
+        <div class="m-hero">
+          <span class="mb" style="width:70px;height:10px;background:var(--line-soft)"></span>
+          <span class="mb" style="width:90px;height:16px;margin-top:.35rem"></span>
+          <div class="m-search"></div>
+        </div>
+        <div class="m-chips"><span class="mb"></span><span class="mb"></span><span class="mb"></span><span class="mb"></span></div>
+        <div class="m-cats"><span class="mb"></span><span class="mb"></span><span class="mb"></span><span class="mb"></span></div>
+        <div class="m-grid"><span class="mb hot"></span><span class="mb"></span><span class="mb"></span><span class="mb"></span><span class="mb hot"></span><span class="mb"></span></div>
+      </div></div>
+      <div class="cap">① 首页：搜索即入口<br><small>logo + 搜索框 + 快捷 chips（横滑）→ 分类卡 2×N → 高分海报</small></div>
+    </div>
+    <div class="phone">
+      <div class="frame"><div class="scr">
+        <div class="m-top"><span class="mb"></span><span class="mb t"></span></div>
+        <div class="m-crumb"><span class="mb" style="width:34px"></span><span class="mb" style="width:46px"></span><span class="mb" style="width:60px;background:var(--text-dim)"></span></div>
+        <div class="m-filters"><span class="mb" style="width:55%"></span><span class="mb" style="width:75%"></span><span class="mb" style="width:65%"></span></div>
+        <div class="m-grid"><span class="mb"></span><span class="mb hot"></span><span class="mb"></span><span class="mb"></span><span class="mb"></span><span class="mb hot"></span><span class="mb"></span><span class="mb"></span><span class="mb"></span></div>
+        <div class="m-pager"><span class="mb"></span><span class="mb on"></span><span class="mb"></span></div>
+      </div></div>
+      <div class="cap">② 浏览 / 搜索：找片<br><small>面包屑 → 已选筛选 chips（横滑可删）→ 筛选面板 → 海报网格 → 分页（44px）</small></div>
+    </div>
+    <div class="phone">
+      <div class="frame"><div class="scr">
+        <div class="m-top"><span class="mb"></span><span class="mb t"></span></div>
+        <div class="m-crumb"><span class="mb" style="width:40px"></span><span class="mb" style="width:80px;background:var(--text-dim)"></span></div>
+        <div class="m-detail"><div class="row">
+          <div class="post"></div>
+          <div class="txt"><span class="mb" style="height:13px;width:80%"></span><span class="mb" style="height:8px;width:50%;background:var(--line-soft)"></span><span class="mb" style="height:8px;width:64%;background:var(--line-soft)"></span><span class="mb" style="height:8px;width:40%;background:var(--acc-soft)"></span></div>
+        </div>
+        <div class="share"><span class="mb" style="width:38%;background:var(--line-soft)"></span><span class="mb" style="width:88%"></span><span class="mb" style="width:70%;height:26px;border-radius:7px;background:var(--acc)"></span></div>
+        </div>
+      </div></div>
+      <div class="cap">③ 条目页：拿链接走人<br><small>海报居中偏小（≤220px）→ 标签行 → 分享卡（主按钮整行 = 复制/打开拇指优先）</small></div>
+    </div>
+  </div>
+
+  <h3>移动端关键决策（已实现，保持住）</h3>
+  <table>
+    <tr><th>决策</th><th>理由</th></tr>
+    <tr><td>输入框字号锁 <code>16px</code></td><td>避免 iOS Safari 聚焦自动放大页面</td></tr>
+    <tr><td>设置面板 → 底部抽屉（拇指区）</td><td>桌面是下拉弹层，≤760px 切换为 bottom sheet + 遮罩</td></tr>
+    <tr><td>分享主按钮 <code>flex:1 1 100%</code> 整行</td><td>条目页唯一任务是拿链接，主操作必须最大</td></tr>
+    <tr><td>筛选 chips 单行横滑 + 隐藏滚动条</td><td>竖屏寸土寸金，横滑比换行省 2–3 屏高度</td></tr>
+    <tr><td>安全区 <code>env(safe-area-inset-*)</code></td><td>全面屏底部 home 条不压分页与 toast</td></tr>
+    <tr><td>快捷 chips 横滑（含「儿童动画」「4K 专区」）</td><td>高频入口一屏可达，不依赖分类卡</td></tr>
+  </table>
+
+  <!-- ============ 05 组件 ============ -->
+  <h2 class="sec"><span class="no">05</span>组件规范</h2>
+
+  <div class="grid2">
+    <div class="panel">
+      <h3 style="margin-top:0">按钮</h3>
+      <p><span class="demo-btn primary">打开分享</span><span class="demo-btn">复制链接</span></p>
+      <table>
+        <tr><td>高度</td><td class="num">≥44px（触控）；桌面 .5rem 内边距自适应</td></tr>
+        <tr><td>圆角 / 主色</td><td class="num">10px；主按钮 = acc 底 + acc-ink 字</td></tr>
+        <tr><td>状态</td><td>hover 微亮（亮度 1.07）、active 下沉 1px、disabled .55 透明度；焦点环 <code>0 0 0 3px acc-soft</code></td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">筛选 chip</h3>
+      <p><span class="demo-chip">阿里云</span><span class="demo-chip on">8 分以上 ×</span></p>
+      <table>
+        <tr><td>形状</td><td>胶囊 999px，选中态 = acc 描边 + acc-soft 底</td></tr>
+        <tr><td>移动端</td><td class="num">≥40px 高，flex:none 参与横滑</td></tr>
+        <tr><td>计数</td><td>尾部 <code>.n</code> 弱化，tabular-nums</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">海报卡片</h3>
+      <div style="display:flex;gap:.6rem;align-items:flex-start">
+        <div style="width:64px;aspect-ratio:2/3;border-radius:8px;background:linear-gradient(160deg,hsl(210 26% 24%),hsl(234 20% 12%));position:relative"><span style="position:absolute;top:4px;left:4px;font-size:.58rem;background:rgba(8,10,14,.72);color:#ffca6b;padding:.05rem .25rem;border-radius:4px">8.5</span><span style="position:absolute;bottom:4px;right:4px;font-size:.55rem;background:rgba(78,201,160,.92);color:#052a1e;padding:.05rem .25rem;border-radius:4px">4K</span></div>
+        <div style="flex:1">
+          <table>
+            <tr><td>比例</td><td class="num">2:3，圆角 9px，占位 = 胶片纹理骨架（见动效）</td></tr>
+            <tr><td>徽标</td><td>左上评分（warn）/ 右上来源 / 右下画质（good），黑玻璃底 blur(6px)</td></tr>
+            <tr><td>懒加载</td><td>IntersectionObserver 并发 4，失败留占位不裂图</td></tr>
+            <tr><td>文字</td><td>片名两行截断，副行「分类 · 年份」一行截断</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">分享卡（条目页核心）</h3>
+      <table>
+        <tr><td>结构</td><td>来源小标 → 完整 URL（break-all）→ 提取码块（等宽 + 字距 .12em + 一键复制）→ 相对路径 → 按钮组</td></tr>
+        <tr><td>底色</td><td><code>linear-gradient(180deg, surface, bg-soft)</code> 与普通卡片区分「这是可以动手操作的区域」</td></tr>
+        <tr><td>未匹配态</td><td>虚线边框 + 解释文案 +「更新目录」「再搜一次」出口，不渲染死路</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ 06 动效 ============ -->
+  <h2 class="sec"><span class="no">06</span>动效</h2>
+  <table>
+    <tr><th>场景</th><th>时长 / 缓动</th><th>说明</th></tr>
+    <tr><td>按钮 / chip / 链接变色</td><td class="num">150ms</td><td>所有 color / background / border 过渡统一档</td></tr>
+    <tr><td>卡片 hover 上浮</td><td class="num">140ms ease，translateY(-3px)</td><td>仅 hover:hover 设备；触屏不上浮</td></tr>
+    <tr><td>海报淡入</td><td class="num">350ms ease</td><td>img.loaded 后 opacity 0→1</td></tr>
+    <tr><td>骨架微光</td><td class="num">1.3s linear 循环</td><td>海报未加载时斜向扫光</td></tr>
+    <tr><td>toast</td><td class="num">200ms，上滑入</td><td>复制成功反馈，居中底部</td></tr>
+    <tr><td>降级</td><td colspan="2"><code>prefers-reduced-motion: reduce</code> 时关闭循环动画与位移动效</td></tr>
+  </table>
+
+  <!-- ============ 07 无障碍 ============ -->
+  <h2 class="sec"><span class="no">07</span>无障碍（WCAG AA）</h2>
+  <table>
+    <tr><th>项</th><th>标准</th><th>本方案</th></tr>
+    <tr><td>正文对比</td><td class="num">≥4.5:1</td><td>暗色 #E9EDF2/#0D0F12 ≈ 15:1；亮色 #16191D/#F5F6F8 ≈ 14:1</td></tr>
+    <tr><td>弱化文字</td><td>大字 ≥3:1</td><td>muted（#8792A0 暗 / #6F7885 亮）仅用于 ≥.74rem 辅助信息，不承载关键信息</td></tr>
+    <tr><td>触控目标</td><td class="num">≥44px</td><td>按钮 / 图标钮 / 分页 / chips（移动端）全部达标</td></tr>
+    <tr><td>焦点可见</td><td>不依赖鼠标</td><td><code>:focus-visible</code> 统一 3px acc-soft 光环</td></tr>
+    <tr><td>语义</td><td>—</td><td>面包屑 nav、分页 aria-current、toast aria-live=polite、设置弹层 role=dialog + aria-expanded</td></tr>
+    <tr><td>文字缩放</td><td class="num">200%</td><td>rem/px 混合布局均为流式，无固定死高度容器</td></tr>
+  </table>
+
+  <!-- ============ 08 落地 ============ -->
+  <h2 class="sec"><span class="no">08</span>落地指南（改 3 处即可）</h2>
+  <p class="sec-desc">本规范 95% 已在 <code>internal/web/templates/css.html</code> 实现，无需重写。logo 融入只需：</p>
+  <pre>
+<span class="c">1. 顶栏品牌位：home.html 的 {{define "topstart"}} 里，把 homeicon 换成单色字形</span>
+   <span class="k">&lt;svg viewBox="0 0 32 32"&gt;</span> 片目单色标记（pianmu-mark-mono.svg 内联） <span class="k">&lt;/svg&gt;</span>
+   .brand svg 仍走 color: var(--acc)，亮暗主题自动适配。
+
+<span class="c">2. favicon：head 里加一行，deploy 时随二进制内嵌（web.go 已 embed templates，svg 放 templates/ 即可）</span>
+   <span class="k">&lt;link rel="icon" type="image/svg+xml" href="/logo.svg"&gt;</span>
+   （internal/web 加一条 /logo.svg 路由，serve design/logo/favicon.svg）
+
+<span class="c">3. 首页 hero：.brand 的「片目」大标题上方放横版组合或主标识，</span>
+   hero-kicker 文案保持小写 "pianmu" —— 与 logo 副标 letter-spacing .32em 一致。
+  </pre>
+  <p class="note">不建议做的事：给 logo 加动画（胶片格滚动等）——「薄层」工具要的是快和安静；海报占位的胶片纹理已经是全站唯一的电影隐喻，logo 保持静。</p>
+
+  <p class="foot">片目 pianmu · 界面设计规范 v1.0 · 2026-08-30 · 配套文件：design/logo/{pianmu-mark, pianmu-mark-mono, pianmu-logo, pianmu-logo-dark, favicon}.svg</p>
+</main>
+</body>
+</html>

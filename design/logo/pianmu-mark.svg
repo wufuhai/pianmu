@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="片目 pianmu 主标识">
+  <title>片目 pianmu 主标识（App 图标 / 方形底）</title>
+  <defs>
+    <linearGradient id="pm-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2F6BFF"/>
+      <stop offset="1" stop-color="#6EA8FE"/>
+    </linearGradient>
+    <mask id="pm-m">
+      <rect x="16" y="16" width="32" height="32" rx="6" fill="#ffffff"/>
+      <rect x="20" y="23" width="24" height="6" rx="3" fill="#000000"/>
+      <rect x="20" y="35" width="24" height="6" rx="3" fill="#000000"/>
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#pm-g)"/>
+  <g mask="url(#pm-m)">
+    <rect x="12" y="12" width="40" height="40" fill="#ffffff"/>
+  </g>
+</svg>
