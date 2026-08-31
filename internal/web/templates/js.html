@@ -346,6 +346,47 @@
         return;
       }
 
+      var reqNas = el.closest ? el.closest("#req-nas") : null;
+      if (reqNas && !reqNas.disabled) {
+        ev.preventDefault();
+        var nid = reqNas.getAttribute("data-id") || "";
+        var nmsg = document.getElementById("req-nas-msg");
+        reqNas.disabled = true;
+        if (nmsg) { nmsg.textContent = "正在加入落盘队列…"; }
+        var nbody = new URLSearchParams();
+        nbody.set("id", nid);
+        fetch("/admin/nas-fetch", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "Accept": "application/json",
+            "X-Requested-With": "fetch"
+          },
+          body: nbody.toString(),
+          credentials: "same-origin"
+        })
+          .then(function (res) {
+            return res.json().then(function (data) {
+              return { ok: res.ok, data: data || {} };
+            }).catch(function () {
+              return { ok: res.ok, data: {} };
+            });
+          })
+          .then(function (r) {
+            var text = (r.data && (r.data.message || r.data.error)) || (r.ok ? "已加入落盘队列" : "请求失败");
+            if (nmsg) { nmsg.textContent = text; }
+            toast(text);
+            if (!r.ok) { reqNas.disabled = false; }
+          })
+          .catch(function (e) {
+            var text = "联系失败：" + (e && e.message ? e.message : "网络错误");
+            if (nmsg) { nmsg.textContent = text; }
+            toast(text);
+            reqNas.disabled = false;
+          });
+        return;
+      }
+
       /* 打开分享：提取码优先复制；否则复制定位文件名（大目录 Ctrl+F） */
       var openShare = el.closest ? el.closest("[data-open-share]") : null;
       if (openShare) {

@@ -59,6 +59,7 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 - `PIANMU_REFRESH_INTERVAL` 默认 `168h`（每周）。只接受 `24h`/`72h`/`168h`/`336h`/`720h`/`off`（或 `never`/`0`）；页面保存的值优先
 - `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
 - `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）。管理页无深链时可「帮我定位文件夹」：`POST /admin/deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见旁路仓库 `docs/resolve.md`。
+- `PIANMU_NAS_URL` NAS 落盘旁路（如 `http://10.0.0.100:8789`）。内网条目页「下载到 NAS」：`POST /admin/nas-fetch` 代理到 nasfetch `POST /api/jobs`。只转存这一条到独立文件夹，再由官方 aliyunpan CLI 下载。**不会**整库 save。看片不走极空间网页（5055 / zconnect.cn）；用 WebDAV 或极空间影视 App。完成后记 NAS 本机路径即可。
 
 管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表。条目页 `/item` 内网可直接改 folder_id、帮我定位；排除仍在 `/admin/item?id=`。
 

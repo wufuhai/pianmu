@@ -13,5 +13,6 @@ services:
       PIANMU_INDEX_URL: https://tvv.tw/https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_INDEX_MIRRORS: https://ghproxy.net/https://raw.githubusercontent.com/xiaoyaDev/data/main,https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_DEEPLINK_URL: http://10.0.0.200:8788
+      PIANMU_NAS_URL: http://10.0.0.100:8789
     volumes:
       - ./data:/data

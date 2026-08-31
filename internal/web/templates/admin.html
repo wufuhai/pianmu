@@ -67,6 +67,12 @@
         <b>{{.DeeplinkURL}}</b>
       </a>
       {{end}}
+      {{if .NasURL}}
+      <a class="btn manage-deeplink" href="{{.NasURL}}" target="_blank" rel="noreferrer noopener" title="打开 NAS 落盘队列">
+        <span>NAS 落盘</span>
+        <b>{{.NasURL}}</b>
+      </a>
+      {{end}}
     </section>
 
     <div class="acts" style="margin-top:1.2rem">

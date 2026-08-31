@@ -67,6 +67,21 @@
             <button class="btn icon copy" type="button" data-copy="{{.Share.SharePwd}}" data-toast="提取码已复制" title="复制提取码" aria-label="复制提取码">{{template "copyicon"}}</button>
           </div>
           {{end}}
+          {{if and .Share.RelPath (not .HasDeepLink)}}
+          <div class="rel">
+            <div class="stitle">打开后按此路径往下找</div>
+            <div class="copy-row">
+              <div class="path">{{.Share.RelPath}}</div>
+              <button class="btn icon copy" type="button" data-copy="{{.Share.RelPath}}" data-toast="相对路径已复制" title="复制相对路径" aria-label="复制相对路径">{{template "copyicon"}}</button>
+              {{if .CanRequestScan}}
+              <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这一条加入定位队列">帮我定位文件夹</button>
+              {{end}}
+            </div>
+            {{if .CanRequestScan}}
+            <p class="hint" id="req-scan-msg">只扫这一条的精确文件夹位置，不整库扫描。</p>
+            {{end}}
+          </div>
+          {{end}}
           {{if .FindName}}
           <div class="row">
             <span class="k">文件名</span>
@@ -78,12 +93,12 @@
           {{end}}
           <div class="acts">
             <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener">打开网盘</a>
-            {{if .CanRequestScan}}
-            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这一条加入定位队列">帮我定位文件夹</button>
+            {{if .CanRequestNas}}
+            <button class="btn" type="button" id="req-nas" data-id="{{.Item.ID}}" title="转存这一条到独立文件夹再下载到 NAS">下载到 NAS</button>
             {{end}}
           </div>
-          {{if .CanRequestScan}}
-          <p class="hint" id="req-scan-msg">只扫这一条的精确文件夹位置，不整库扫描。</p>
+          {{if .CanRequestNas}}
+          <p class="hint" id="req-nas-msg">只转存这一条，不会整库另存。</p>
           {{end}}
         </div>
         {{else}}

@@ -325,8 +325,10 @@ func (s *Server) manageView(r *http.Request) map[string]any {
 	}
 	canManage := s.canManage(r)
 	deeplinkURL := ""
+	nasURL := ""
 	if canManage {
 		deeplinkURL = deeplinkDashboardURL()
+		nasURL = nasDashboardURL()
 	}
 	return map[string]any{
 		"CanManage":       canManage,
@@ -337,6 +339,7 @@ func (s *Server) manageView(r *http.Request) map[string]any {
 		"RefreshHour":     hour,
 		"PicksBuiltAt":    picksBuilt,
 		"DeeplinkURL":     deeplinkURL,
+		"NasURL":          nasURL,
 	}
 }
 

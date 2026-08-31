@@ -18,5 +18,6 @@ services:
       PIANMU_REFRESH_HOUR: "3"
       # 旁路深链扫描器；内网条目页可「帮我定位文件夹」
       PIANMU_DEEPLINK_URL: http://10.0.0.200:8788
+      PIANMU_NAS_URL: http://10.0.0.100:8789
     volumes:
       - ./data:/data

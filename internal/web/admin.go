@@ -133,6 +133,7 @@ func (s *Server) itemView(r *http.Request, it store.Item, admin bool) (map[strin
 		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
 	}
 	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && isAliyunShareDriver(sh.Driver)
+	canNas := s.canRequestNasFetch(r) && ok && sh.RelPath != "" && isAliyunShareDriver(sh.Driver)
 
 	data := map[string]any{
 		"Item":            it,
@@ -144,6 +145,7 @@ func (s *Server) itemView(r *http.Request, it store.Item, admin bool) (map[strin
 		"DeepFolderID":    deepFolder,
 		"FindName":        findName,
 		"CanRequestScan":  canScan,
+		"CanRequestNas":   canNas,
 		"CanEditDeepLink": canEditDeepLink,
 		"Q":               qq,
 		"Prev":            prev,
