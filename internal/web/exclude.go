@@ -14,10 +14,6 @@ type excludeView struct {
 }
 
 func (s *Server) excludes(w http.ResponseWriter, r *http.Request) {
-	if !s.allowExclude(r) {
-		http.NotFound(w, r)
-		return
-	}
 	list, err := s.Store.ListExcludes()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -40,10 +36,6 @@ func (s *Server) excludes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) excludePost(w http.ResponseWriter, r *http.Request) {
-	if !s.allowExclude(r) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
 	if !sameOrigin(r) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
@@ -63,19 +55,19 @@ func (s *Server) excludePost(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, "/excludes", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/excludes", http.StatusSeeOther)
 	case "update":
 		if err := s.updateExcludePrefix(r); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		http.Redirect(w, r, "/excludes", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/excludes", http.StatusSeeOther)
 	default:
 		if err := s.addExcludeFromItem(r); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		http.Redirect(w, r, "/excludes", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/excludes", http.StatusSeeOther)
 	}
 }
 

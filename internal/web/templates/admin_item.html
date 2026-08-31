@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>管理 · {{.Item.Title}} · 片目</title>
+  <meta name="description" content="内网管理：排除、深链、单条定位。">
+  {{template "libcss"}}
+  {{template "libjshead"}}
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      {{template "topstart"}}
+      <form class="search" action="/" method="get">
+        <div class="search-field">
+          {{template "searchicon"}}
+          <input type="search" name="q" placeholder="搜片名">
+          <button class="clear-btn" type="button" aria-label="清空">&times;</button>
+        </div>
+      </form>
+      {{template "topactions" .}}
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta" style="margin-top:1rem">
+      <a class="back" href="/admin"><span aria-hidden="true">←</span> 目录管理</a>
+      ·
+      <a class="back" href="/item?id={{.Item.ID}}">看用户页</a>
+    </p>
+
+    <div class="detail">
+      <div class="poster" style="--h:{{catAccent .Item.Title}}">
+        <span class="ph" aria-hidden="true">
+          <span class="ph-reel"></span>
+        </span>
+        {{if .Item.Poster}}
+          <img src="{{.Item.Poster}}" alt="{{.Item.Title}}" referrerpolicy="no-referrer" data-fallback="{{posterPH .Item.Category}}">
+        {{else}}
+          <img src="{{posterPH .Item.Category}}" alt="{{.Item.Title}}" class="loaded">
+        {{end}}
+      </div>
+
+      <div>
+        <h1 class="item-title">{{.Item.Title}}</h1>
+
+        <div class="tags">
+          <span class="tag">{{sourceLabel .Item.Source}}</span>
+          <span class="tag">{{categoryLabel .Item.Category}}</span>
+          {{$q := quality .Item.Path}}{{if $q}}<span class="tag q">{{$q}}</span>{{end}}
+          {{if validRating .Item.Rating}}<span class="tag rate">{{.Item.Rating}} 分</span>{{end}}
+          {{if .Item.Year}}<span class="tag">{{.Item.Year}}</span>{{end}}
+        </div>
+
+        {{if .HasShare}}
+        <div class="share">
+          <div class="stitle">{{sourceLabel .Item.Source}}网盘位置</div>
+          <div class="copy-row">
+            <a class="surl" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener">{{.OpenURL}}</a>
+            <button class="btn icon copy" type="button" data-copy="{{.OpenURL}}" data-toast="链接已复制" title="复制链接" aria-label="复制链接">{{template "copyicon"}}</button>
+          </div>
+          {{if .Share.SharePwd}}
+          <div class="pwd">
+            <span>提取码</span>
+            <code>{{.Share.SharePwd}}</code>
+            <button class="btn icon copy" type="button" data-copy="{{.Share.SharePwd}}" data-toast="提取码已复制" title="复制提取码" aria-label="复制提取码">{{template "copyicon"}}</button>
+          </div>
+          {{end}}
+          {{if .FindName}}
+          <div class="row">
+            <span class="k">文件名</span>
+            <div class="v path-row">
+              <code class="path">{{.FindName}}</code>
+              <button class="btn icon copy" type="button" data-copy="{{.FindName}}" data-toast="文件名已复制" title="复制文件名" aria-label="复制文件名">{{template "copyicon"}}</button>
+            </div>
+          </div>
+          {{end}}
+          <div class="acts">
+            <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener">打开网盘</a>
+            {{if .CanRequestScan}}
+            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这一条加入定位队列">帮我定位文件夹</button>
+            {{end}}
+          </div>
+          {{if .CanRequestScan}}
+          <p class="hint" id="req-scan-msg">只扫这一条的精确文件夹位置，不整库扫描。</p>
+          {{end}}
+        </div>
+        {{else}}
+        <div class="share missing">
+          <div class="stitle">分享挂载</div>
+          <div class="surl">没有匹配到分享挂载</div>
+        </div>
+        {{end}}
+
+        <details class="extra" open>
+          <summary>管理</summary>
+          <dl class="dl">
+            <dt>社区目录路径</dt>
+            <dd class="path">{{.Item.Path}}</dd>
+            <dt>挂载来源</dt>
+            <dd>{{if .HasShare}}{{.Share.MountPath}}{{else}}未匹配{{end}}</dd>
+            {{if .HasDeepLink}}
+            <dt>精确文件夹 ID</dt>
+            <dd class="path">{{.DeepFolderID}}</dd>
+            {{end}}
+          </dl>
+          {{if .HasShare}}
+          <form class="deep-form" action="/admin/deep-link" method="post">
+            <label>精确文件夹 ID
+              <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
+            </label>
+            <p class="hint">填<strong>所在文件夹</strong>的 id（不是单文件）。</p>
+            <input type="hidden" name="id" value="{{.Item.ID}}">
+            <button class="btn" type="submit">保存位置</button>
+          </form>
+          {{end}}
+          <div class="extra-acts">
+            {{template "excludebtn" .}}
+          </div>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  {{if and .CanExclude (not .AlreadyExcluded)}}
+  <dialog id="exclude-dialog" class="exclude-dlg">
+    <form method="post" action="/admin/exclude">
+      <h2>确认排除路径</h2>
+      <p>将按「目录路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
+      {{if .HasShare}}
+      <p class="hint">匹配到的官方分享（只读对照，不是排除依据）：</p>
+      <div class="surl">{{.Share.URL}}</div>
+      {{else}}
+      <p class="hint">没有匹配到官方分享。排除仍然按下面的目录路径生效。</p>
+      {{end}}
+      <label>要排除的目录路径
+        <input type="text" name="path_prefix" autocomplete="off" spellcheck="false" placeholder="留空 = 排除整个分享文件夹">
+      </label>
+      <p class="hint">可改成更短或更深的前缀；留空则排除整个分享挂载文件夹。</p>
+      <p class="hint exclude-dlg-err" hidden></p>
+      <input type="hidden" name="action" value="add">
+      <input type="hidden" name="id" value="">
+      <input type="hidden" name="scope" value="folder">
+      <div class="acts">
+        <button class="btn primary" type="submit">确认排除</button>
+        <button class="btn" type="submit" formmethod="dialog" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+  {{end}}
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  {{template "libjs"}}
+</body>
+</html>

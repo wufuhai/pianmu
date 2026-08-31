@@ -204,35 +204,7 @@
       img.addEventListener("error", bad);
     });
 
-    /* ---------- 目录设置弹层 ---------- */
-    var manageBtn = document.getElementById("manage-btn");
-    var managePop = document.getElementById("manage-pop");
-    function closeManage() {
-      if (!managePop || !manageBtn) { return; }
-      managePop.hidden = true;
-      manageBtn.setAttribute("aria-expanded", "false");
-      document.body.classList.remove("manage-open");
-    }
-    function openManage() {
-      if (!managePop || !manageBtn) { return; }
-      managePop.hidden = false;
-      manageBtn.setAttribute("aria-expanded", "true");
-      document.body.classList.add("manage-open");
-    }
-    if (manageBtn && managePop) {
-      document.addEventListener("click", function (ev) {
-        if (manageBtn.contains(ev.target)) {
-          if (managePop.hidden) { openManage(); } else { closeManage(); }
-          return;
-        }
-        if (!managePop.contains(ev.target)) { closeManage(); }
-      });
-      document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") { closeManage(); }
-      });
-    }
-
-    /* ---------- 目录更新：异步提交 + 进度轮询 ---------- */
+    /* ---------- 目录更新：异步提交 + 进度轮询（仅 /admin） ---------- */
     var form = document.getElementById("refresh-form");
     var banner = document.getElementById("refresh-banner");
     var btn = document.getElementById("refresh-btn");
@@ -288,11 +260,10 @@
     if (form) {
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        closeManage();
         if (btn) { btn.disabled = true; }
         sawRunning = true;
         showBanner("run", "已提交，正在开始…");
-        fetch("/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } })
+        fetch("/admin/refresh", { method: "POST", headers: { "X-Requested-With": "fetch" } })
           .then(function (r) {
             if (!r.ok) {
               throw new Error(r.status === 403 ? "仅内网可更新目录" : ("提交失败 " + r.status));
@@ -338,7 +309,7 @@
         if (msgEl) { msgEl.textContent = "正在加入定位队列…"; }
         var body = new URLSearchParams();
         body.set("id", id);
-        fetch("/deeplink-scan", {
+        fetch("/admin/deeplink-scan", {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",

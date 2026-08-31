@@ -144,12 +144,20 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ph/{cat}", s.posterPHFile)
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /item", s.item)
-	mux.HandleFunc("GET /excludes", s.excludes)
-	mux.HandleFunc("POST /exclude", s.excludePost)
-	mux.HandleFunc("POST /deep-link", s.deepLinkPost)
-	mux.HandleFunc("POST /deeplink-scan", s.deeplinkScanPost)
-	mux.HandleFunc("POST /refresh", s.refresh)
-	mux.HandleFunc("POST /refresh-interval", s.refreshIntervalPost)
+	mux.HandleFunc("GET /admin", s.requireManage(s.adminHome))
+	mux.HandleFunc("GET /admin/excludes", s.requireManage(s.excludes))
+	mux.HandleFunc("GET /admin/item", s.requireManage(s.adminItem))
+	mux.HandleFunc("POST /admin/exclude", s.requireManage(s.excludePost))
+	mux.HandleFunc("POST /admin/deep-link", s.requireManage(s.deepLinkPost))
+	mux.HandleFunc("POST /admin/deeplink-scan", s.requireManage(s.deeplinkScanPost))
+	mux.HandleFunc("POST /admin/refresh", s.requireManage(s.refresh))
+	mux.HandleFunc("POST /admin/refresh-interval", s.requireManage(s.refreshIntervalPost))
+	mux.HandleFunc("GET /excludes", s.legacyAdminRedirect("/admin/excludes"))
+	mux.HandleFunc("POST /exclude", s.legacyAdminRedirect("/admin/exclude"))
+	mux.HandleFunc("POST /deep-link", s.legacyAdminRedirect("/admin/deep-link"))
+	mux.HandleFunc("POST /deeplink-scan", s.legacyAdminRedirect("/admin/deeplink-scan"))
+	mux.HandleFunc("POST /refresh", s.legacyAdminRedirect("/admin/refresh"))
+	mux.HandleFunc("POST /refresh-interval", s.legacyAdminRedirect("/admin/refresh-interval"))
 	mux.HandleFunc("GET /api/status", s.status)
 	return mux
 }
@@ -351,12 +359,6 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	}
 	cards := store.GroupItems(raw)
 
-	canExclude := s.allowExclude(r)
-	excludeN := 0
-	if canExclude {
-		excludeN, _ = s.Store.ExcludeCount()
-	}
-
 	data := map[string]any{
 		"Q":          qq,
 		"Query":      qq.Q,
@@ -382,12 +384,9 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		"Shares":     shares,
 		"Version":    ver,
 		"Updated":    updated,
-		"CanExclude": canExclude,
-		"ExcludeN":   excludeN,
 		"RawTotal":   rawTotal,
 		"Grouped":    grouped,
 	}
-	mergeView(data, s.manageView(r))
 	s.render(w, "home.html", data)
 }
 
@@ -593,92 +592,19 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	sh, ok, err := s.Store.ResolveShare(it.Path)
+	data, err := s.itemView(r, it, false)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-
-	qq := parseQuery(r)
-	back := "/"
-	if qq.searching() || qq.browsing() {
-		back = browseURL(qq.Cat, qq.Dir, qq.Src, qq.Min, qq.Qual, qq.Q, qq.Page)
-	}
-
-	// 命中上一条/下一条：复用列表页同一套查询与排序。
-	var prev, next *store.Item
-	if res, qerr := s.fetchPage(qq); qerr == nil {
-		siblings := res.Items
-		for i := range siblings {
-			if siblings[i].ID != it.ID {
-				continue
-			}
-			if i > 0 {
-				p := siblings[i-1]
-				prev = &p
-			}
-			if i+1 < len(siblings) {
-				n := siblings[i+1]
-				next = &n
-			}
-			break
-		}
-	}
-
-	same, _ := s.Store.SameTitle(it, 8)
-
-	canExclude := s.allowExclude(r)
-	folderPref, mountPref := "", ""
-	already := false
-	if canExclude {
-		mount := ""
-		if ok {
-			mount = sh.MountPath
-			mountPref = store.MountExcludePrefix(mount)
-		}
-		folderPref = store.FolderExcludePrefix(it.Path, mount)
-		already, _ = s.Store.PathIsExcluded(it.Path)
-	}
-
-	deepURL, deepFolder, hasDeep := applyDeepLink(s.Store, it, sh, ok)
-	openURL := ""
-	if hasDeep && deepURL != "" {
-		openURL = deepURL
-	} else if ok {
-		openURL = sh.URL
-	}
-	findName := store.MediaFileName(it.Path)
-	// 点开条目且尚无深链：记兴趣，旁路扫描器按需补全（不做全库扫）。
-	if ok && !hasDeep {
-		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
-	}
-	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && isAliyunShareDriver(sh.Driver)
-
-	data := map[string]any{
-		"Item":            it,
-		"Share":           sh,
-		"HasShare":        ok,
-		"OpenURL":         openURL,
-		"HasDeepLink":     hasDeep,
-		"DeepURL":         deepURL,
-		"DeepFolderID":    deepFolder,
-		"FindName":        findName,
-		"CanRequestScan":  canScan,
-		"Q":               qq,
-		"Prev":            prev,
-		"Next":            next,
-		"Back":            back,
-		"Same":            same,
-		"CanExclude":      canExclude,
-		"AlreadyExcluded": already,
-		"FolderPrefix":    folderPref,
-		"MountPrefix":     mountPref,
-	}
-	mergeView(data, s.manageView(r))
 	s.render(w, "item.html", data)
 }
 
-func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	if !s.canManage(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	p := s.prog.snapshot()
 	n, _ := s.Store.Count()
 	shares, _ := s.Store.ShareCount()
@@ -725,7 +651,7 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"started": started})
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
 }
 
 func (s *Server) Refresh() error {

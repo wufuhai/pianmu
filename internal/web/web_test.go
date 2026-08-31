@@ -104,7 +104,7 @@ func seedExcludeItem(t *testing.T) (*store.Store, *Server, int64) {
 }
 
 func postExclude(h http.Handler, remote, origin, host string, form url.Values) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/exclude", strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/admin/exclude", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if origin != "" {
 		req.Header.Set("Origin", origin)
@@ -134,12 +134,12 @@ func TestExcludePostRejectsWhenPublicMode(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("public mode code=%d", rec.Code)
 	}
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/excludes", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/excludes", nil)
 	req.RemoteAddr = "127.0.0.1:9"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("excludes page code=%d", rec.Code)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("admin excludes page code=%d", rec.Code)
 	}
 }
 
@@ -162,8 +162,17 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	body, _ := io.ReadAll(rec.Result().Body)
+	if rec.Code != 200 || strings.Contains(string(body), `data-exclude-open data-id`) || strings.Contains(string(body), `<dialog id="exclude-dialog"`) {
+		t.Fatalf("public item page must not show exclude, code=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ = io.ReadAll(rec.Result().Body)
 	if rec.Code != 200 || !strings.Contains(string(body), `data-exclude-open`) || !strings.Contains(string(body), "排除") {
-		t.Fatalf("loopback item page should show exclude, code=%d", rec.Code)
+		t.Fatalf("admin item page should show exclude, code=%d", rec.Code)
 	}
 
 	rec = postExclude(h, "172.17.0.1:9", "http://10.0.0.200:8787", "10.0.0.200:8787", form)
@@ -175,13 +184,12 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 		t.Fatalf("excluded search count=%d err=%v", n, err)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/item?id="+strconv.FormatInt(id, 10), nil)
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/admin/item?id="+strconv.FormatInt(id, 10), nil)
 	req.RemoteAddr = "8.8.8.8:9"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	body, _ = io.ReadAll(rec.Result().Body)
-	if strings.Contains(string(body), `class="btn danger"`) || strings.Contains(string(body), "id=\"exclude-dialog\"") {
-		t.Fatal("public item page should hide exclude controls")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public admin item code=%d", rec.Code)
 	}
 }
 
@@ -278,7 +286,7 @@ func TestDeepLinkPostAndItemPage(t *testing.T) {
 	st, srv, id := seedExcludeItem(t)
 	h := srv.Handler()
 	form := url.Values{"id": {strconv.FormatInt(id, 10)}, "folder_id": {"deepFolder99"}}
-	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/deep-link", strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/admin/deep-link", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", "http://127.0.0.1:8787")
 	req.RemoteAddr = "127.0.0.1:9"
@@ -300,11 +308,14 @@ func TestDeepLinkPostAndItemPage(t *testing.T) {
 	if !strings.Contains(page, "打开网盘") || !strings.Contains(page, "/folder/deepFolder99") {
 		t.Fatalf("item page missing deep link UI")
 	}
+	if strings.Contains(page, `action="/admin/deep-link"`) || strings.Contains(page, `<dialog id="exclude-dialog"`) {
+		t.Fatal("user item page must not show admin forms")
+	}
 }
 
 func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 	_, srv, id := seedExcludeItem(t)
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/item?id="+strconv.FormatInt(id, 10), nil)
 	req.RemoteAddr = "127.0.0.1:9"
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
@@ -320,8 +331,7 @@ func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 		`name="path_prefix"`,
 		"匹配到的官方分享",
 		"alipan.com/s/",
-		"测试/某部.mkv",
-		`data-toast="相对路径已复制"`,
+		`action="/admin/exclude"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("missing %q", want)
@@ -330,7 +340,7 @@ func TestExcludeItemPageShowsConfirmDialog(t *testing.T) {
 }
 
 func postRefresh(h http.Handler, remote, origin, host string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/refresh", nil)
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/admin/refresh", nil)
 	if origin != "" {
 		req.Header.Set("Origin", origin)
 	}
@@ -367,39 +377,46 @@ func TestRefreshButtonHiddenWhenNotManage(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	body, _ := io.ReadAll(rec.Result().Body)
 	page := string(body)
-	if rec.Code != 200 || !strings.Contains(page, `id="manage-btn"`) || !strings.Contains(page, `id="refresh-form"`) || !strings.Contains(page, "保存频率") {
-		t.Fatalf("loopback home should show manage popover, code=%d", rec.Code)
+	if rec.Code != 200 {
+		t.Fatalf("home code=%d", rec.Code)
 	}
-	if strings.Contains(page, "manage-bar") {
-		t.Fatal("manage bar should be inside the settings popover, not inline")
-	}
-	if strings.Contains(page, `class="btn manage-deeplink"`) {
-		t.Fatal("without PIANMU_DEEPLINK_URL, settings should not show deeplink link")
-	}
-
-	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/", nil)
-	req.RemoteAddr = "8.8.8.8:9"
-	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	body, _ = io.ReadAll(rec.Result().Body)
-	page = string(body)
 	if strings.Contains(page, `id="manage-btn"`) || strings.Contains(page, `id="refresh-form"`) || strings.Contains(page, "保存频率") || strings.Contains(page, `id="refresh-btn"`) {
-		t.Fatal("public home should hide refresh controls")
+		t.Fatal("home must not show admin controls")
 	}
 
-	srv.Public = true
-	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/", nil)
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin", nil)
 	req.RemoteAddr = "127.0.0.1:9"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	body, _ = io.ReadAll(rec.Result().Body)
-	if strings.Contains(string(body), `id="manage-btn"`) || strings.Contains(string(body), `id="refresh-form"`) || strings.Contains(string(body), "保存频率") {
-		t.Fatal("PIANMU_PUBLIC should hide refresh controls")
+	page = string(body)
+	if rec.Code != 200 || !strings.Contains(page, `id="refresh-form"`) || !strings.Contains(page, "保存频率") || !strings.Contains(page, "更新目录") {
+		t.Fatalf("loopback /admin should show refresh, code=%d", rec.Code)
+	}
+	if strings.Contains(page, `class="btn manage-deeplink"`) {
+		t.Fatal("without PIANMU_DEEPLINK_URL, admin should not show deeplink link")
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/admin", nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public /admin code=%d", rec.Code)
+	}
+
+	srv.Public = true
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("PIANMU_PUBLIC /admin code=%d", rec.Code)
 	}
 }
 
 func postRefreshInterval(h http.Handler, remote, origin, host string, form url.Values) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/refresh-interval", strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "http://"+host+"/admin/refresh-interval", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if origin != "" {
 		req.Header.Set("Origin", origin)
@@ -516,20 +533,59 @@ func TestManagePanelShowsDeeplinkWhenAlive(t *testing.T) {
 	_, srv, _ := seedExcludeItem(t)
 	h := srv.Handler()
 
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin", nil)
 	req.RemoteAddr = "127.0.0.1:9"
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	page := rec.Body.String()
 	if rec.Code != 200 || !strings.Contains(page, `class="btn manage-deeplink"`) || !strings.Contains(page, ts.URL) {
-		t.Fatalf("LAN home should show live deeplink URL, code=%d", rec.Code)
+		t.Fatalf("LAN /admin should show live deeplink URL, code=%d", rec.Code)
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/", nil)
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/admin", nil)
 	req.RemoteAddr = "8.8.8.8:9"
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if strings.Contains(rec.Body.String(), `class="btn manage-deeplink"`) {
-		t.Fatal("public visitor should not see deeplink link")
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public /admin code=%d", rec.Code)
+	}
+}
+
+func TestLegacyAdminPathsRedirect(t *testing.T) {
+	_, srv, _ := seedExcludeItem(t)
+	h := srv.Handler()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/excludes", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPermanentRedirect {
+		t.Fatalf("legacy excludes code=%d", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "/admin/excludes" {
+		t.Fatalf("location=%q", loc)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/excludes", nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("public legacy excludes code=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/api/status", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status LAN code=%d", rec.Code)
+	}
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/api/status", nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status public code=%d", rec.Code)
 	}
 }

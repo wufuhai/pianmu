@@ -24,8 +24,6 @@
   </header>
 
   <main class="wrap">
-    <div class="banner" id="refresh-banner" hidden></div>
-
     {{$back := ""}}
     {{if .Q.Q}}{{$back = printf "搜索「%s」" .Q.Q}}{{else if .Q.Cat}}{{$back = categoryLabel .Q.Cat}}{{else}}{{$back = "首页"}}{{end}}
 
@@ -101,19 +99,13 @@
           {{end}}
           <div class="acts">
             <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if or .Share.SharePwd .FindName}} data-open-share{{if .Share.SharePwd}} data-pwd="{{.Share.SharePwd}}"{{end}}{{if .FindName}} data-find="{{.FindName}}"{{end}}{{end}} title="{{if .Share.SharePwd}}先复制提取码再打开{{else if .FindName}}先复制文件名再打开，便于搜索{{else}}在网盘中打开{{end}}">打开网盘</a>
-            {{if .CanRequestScan}}
-            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这一条加入定位队列（由旁路扫描器执行）">帮我定位文件夹</button>
-            {{end}}
           </div>
-          {{if .CanRequestScan}}
-          <p class="hint" id="req-scan-msg">内网可用：只扫这一条的精确文件夹位置，不整库扫描。</p>
-          {{end}}
         </div>
         {{else}}
         <div class="share missing">
           <div class="stitle">分享挂载</div>
           <div class="surl">没有匹配到分享挂载</div>
-          <p class="hint">可能是 Alias 目录，或者这次 update.zip 里没有对应的存储记录。可以点「更新目录」重拉一次。</p>
+          <p class="hint">可能是 Alias 目录，或者这次 update.zip 里没有对应的存储记录。</p>
           <div class="acts">
             <a class="btn" href="/?q={{.Item.Title}}">按片名再搜一次</a>
           </div>
@@ -136,21 +128,6 @@
             <dd class="path">{{.DeepFolderID}}</dd>
             {{end}}
           </dl>
-          {{if .CanExclude}}
-          {{if .HasShare}}
-          <form class="deep-form" action="/deep-link" method="post">
-            <label>精确文件夹 ID
-              <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
-            </label>
-            <p class="hint">填<strong>所在文件夹</strong>的 id（不是单文件）。打开网盘后若文件很多，用上方文件名 Ctrl+F。</p>
-            <input type="hidden" name="id" value="{{.Item.ID}}">
-            <button class="btn" type="submit">保存位置</button>
-          </form>
-          {{end}}
-          <div class="extra-acts">
-            {{template "excludebtn" .}}
-          </div>
-          {{end}}
         </details>
       </div>
     </div>
@@ -177,33 +154,6 @@
     <p class="foot">提示：用 <kbd>←</kbd> <kbd>→</kbd> 快速切换上一条 / 下一条。</p>
     {{end}}
   </main>
-
-  {{if and .CanExclude (not .AlreadyExcluded)}}
-  <dialog id="exclude-dialog" class="exclude-dlg">
-    <form method="post" action="/exclude">
-      <h2>确认排除路径</h2>
-      <p>将按「目录路径」排除。该前缀下的条目下次搜索/浏览不再出现。只改本机目录显示，不会改阿里云分享本身。</p>
-      {{if .HasShare}}
-      <p class="hint">匹配到的官方分享（只读对照，不是排除依据）：</p>
-      <div class="surl">{{.Share.URL}}</div>
-      {{else}}
-      <p class="hint">没有匹配到官方分享。排除仍然按下面的目录路径生效。</p>
-      {{end}}
-      <label>要排除的目录路径
-        <input type="text" name="path_prefix" autocomplete="off" spellcheck="false" placeholder="留空 = 排除整个分享文件夹">
-      </label>
-      <p class="hint">可改成更短或更深的前缀；留空则排除整个分享挂载文件夹。</p>
-      <p class="hint exclude-dlg-err" hidden></p>
-      <input type="hidden" name="action" value="add">
-      <input type="hidden" name="id" value="">
-      <input type="hidden" name="scope" value="folder">
-      <div class="acts">
-        <button class="btn primary" type="submit">确认排除</button>
-        <button class="btn" type="submit" formmethod="dialog" value="cancel">取消</button>
-      </div>
-    </form>
-  </dialog>
-  {{end}}
 
   <div id="toast" role="status" aria-live="polite"></div>
   {{template "libjs"}}

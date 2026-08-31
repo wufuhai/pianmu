@@ -55,10 +55,12 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 - `PIANMU_DATA` 默认 `./data`（容器里 `/data`）
 - `PIANMU_INDEX_URL` 默认 `https://tvv.tw/https://raw.githubusercontent.com/xiaoyaDev/data/main`
 - `PIANMU_INDEX_MIRRORS` 逗号追加备用源
-- `PIANMU_PUBLIC=1` 关掉排除路径、手动「更新目录」和改自动频率（默认私网来源可管理；Docker 桥接 IP 也算内网）
+- `PIANMU_PUBLIC=1` 关掉 `/admin*`（排除、更新目录、改频率、定位扫描等；默认私网来源可管理；Docker 桥接 IP 也算内网）
 - `PIANMU_REFRESH_INTERVAL` 默认 `168h`（每周）。只接受 `24h`/`72h`/`168h`/`336h`/`720h`/`off`（或 `never`/`0`）；页面保存的值优先
 - `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
-- `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）。内网无深链时可「帮我定位文件夹」：`POST /deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见旁路仓库 `docs/resolve.md`。
+- `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）。管理页无深链时可「帮我定位文件夹」：`POST /admin/deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见旁路仓库 `docs/resolve.md`。
+
+管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表、`/admin/item?id=`（排除 / folder_id / 单条定位）。普通 `/`、`/item` 只浏览。
 
 index 行：`path#title#douban_id#rating#poster[#year...]`。`parts[5]` 是 4 位数字才当年份。海报 URL 入库前走 `store.PosterThumb`（`/photo/l|raw|m/` → `s_ratio_poster`）。
 
