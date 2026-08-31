@@ -115,25 +115,18 @@ func (s *Server) deeplinkScanPost(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	scanURL := shareFolderScanURL(sh)
-	if scanURL == "" {
+	if !isAliyunShareDriver(sh.Driver) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
-			"ok": false, "error": "这个分享没有文件夹 id，暂时无法加入扫描",
+			"ok": false, "error": "目前只支持阿里云分享的定位扫描",
 		})
 		return
 	}
 	_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
 
-	msg, status, err := postDeeplinkScan(deeplinkBaseURL(), scanURL)
+	msg, status, already, err := postDeeplinkScanItem(deeplinkBaseURL(), it)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]any{
 			"ok": false, "error": "联系扫描服务失败：" + err.Error(),
-		})
-		return
-	}
-	if status == http.StatusConflict {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok": true, "already": true, "message": msg,
 		})
 		return
 	}
@@ -144,28 +137,25 @@ func (s *Server) deeplinkScanPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "message": msg,
+		"ok": true, "already": already, "message": msg,
 	})
 }
 
-func shareFolderScanURL(sh store.Share) string {
-	fid := strings.TrimSpace(sh.RootFolderID)
-	if fid == "" || strings.EqualFold(fid, "root") {
-		return ""
-	}
-	// 扫描器要求带 /folder/{id}；用挂载根作为任务单元。
-	u := store.ShareDeepURL(sh.Driver, sh.ShareID, fid, "")
-	if !strings.Contains(u, "/folder/") {
-		return ""
-	}
-	return u
+func isAliyunShareDriver(driver string) bool {
+	d := strings.ToLower(driver)
+	return strings.Contains(d, "aliyun") || strings.Contains(d, "alipan") || strings.Contains(d, "aliyundrive")
 }
 
-func postDeeplinkScan(base, shareURL string) (message string, status int, err error) {
-	body, _ := json.Marshal(map[string]string{"url": shareURL})
-	req, err := http.NewRequest(http.MethodPost, base+"/scan", bytes.NewReader(body))
+func postDeeplinkScanItem(base string, it store.Item) (message string, status int, already bool, err error) {
+	body, _ := json.Marshal(map[string]any{
+		"item_id": it.ID,
+		"path":    it.Path,
+		"title":   it.Title,
+		"source":  it.Source,
+	})
+	req, err := http.NewRequest(http.MethodPost, base+"/api/scan-item", bytes.NewReader(body))
 	if err != nil {
-		return "", 0, err
+		return "", 0, false, err
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("Accept", "application/json")
@@ -173,7 +163,7 @@ func postDeeplinkScan(base, shareURL string) (message string, status int, err er
 	client := &http.Client{Timeout: 25 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
-		return "", 0, err
+		return "", 0, false, err
 	}
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -181,6 +171,7 @@ func postDeeplinkScan(base, shareURL string) (message string, status int, err er
 		OK      bool   `json:"ok"`
 		Error   string `json:"error"`
 		Message string `json:"message"`
+		Status  string `json:"status"`
 	}
 	_ = json.Unmarshal(data, &parsed)
 	msg := parsed.Message
@@ -193,7 +184,8 @@ func postDeeplinkScan(base, shareURL string) (message string, status int, err er
 	if msg == "" {
 		msg = fmt.Sprintf("扫描服务返回 %d", res.StatusCode)
 	}
-	return msg, res.StatusCode, nil
+	already = parsed.Status == "already" || parsed.Status == "bumped" || parsed.Status == "have_dl"
+	return msg, res.StatusCode, already, nil
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

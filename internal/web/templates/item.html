@@ -102,11 +102,11 @@
           <div class="acts">
             <a class="btn primary" href="{{.OpenURL}}" target="_blank" rel="noreferrer noopener"{{if or .Share.SharePwd .FindName}} data-open-share{{if .Share.SharePwd}} data-pwd="{{.Share.SharePwd}}"{{end}}{{if .FindName}} data-find="{{.FindName}}"{{end}}{{end}} title="{{if .Share.SharePwd}}先复制提取码再打开{{else if .FindName}}先复制文件名再打开，便于搜索{{else}}在网盘中打开{{end}}">打开网盘</a>
             {{if .CanRequestScan}}
-            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这个分享加入后台定位队列">帮我定位文件夹</button>
+            <button class="btn" type="button" id="req-scan" data-id="{{.Item.ID}}" title="把这一条加入定位队列（由旁路扫描器执行）">帮我定位文件夹</button>
             {{end}}
           </div>
           {{if .CanRequestScan}}
-          <p class="hint" id="req-scan-msg">内网可用：点「帮我定位文件夹」后，后台会慢慢扫出更准的位置。</p>
+          <p class="hint" id="req-scan-msg">内网可用：只扫这一条的精确文件夹位置，不整库扫描。</p>
           {{end}}
         </div>
         {{else}}

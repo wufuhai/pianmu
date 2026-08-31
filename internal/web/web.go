@@ -652,7 +652,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 	if ok && !hasDeep {
 		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
 	}
-	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && shareFolderScanURL(sh) != ""
+	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && isAliyunShareDriver(sh.Driver)
 
 	data := map[string]any{
 		"Item":            it,
