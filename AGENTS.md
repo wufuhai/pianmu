@@ -60,7 +60,7 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 - `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
 - `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）。管理页无深链时可「帮我定位文件夹」：`POST /admin/deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见旁路仓库 `docs/resolve.md`。
 
-管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表、`/admin/item?id=`（排除 / folder_id / 单条定位）。普通 `/`、`/item` 只浏览。
+管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表。条目页 `/item` 内网可直接改 folder_id、帮我定位；排除仍在 `/admin/item?id=`。
 
 index 行：`path#title#douban_id#rating#poster[#year...]`。`parts[5]` 是 4 位数字才当年份。海报 URL 入库前走 `store.PosterThumb`（`/photo/l|raw|m/` → `s_ratio_poster`）。
 

@@ -165,6 +165,9 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	if rec.Code != 200 || strings.Contains(string(body), `data-exclude-open data-id`) || strings.Contains(string(body), `<dialog id="exclude-dialog"`) {
 		t.Fatalf("public item page must not show exclude, code=%d", rec.Code)
 	}
+	if !strings.Contains(string(body), `action="/admin/deep-link"`) {
+		t.Fatal("loopback item page should show deep-link edit form")
+	}
 
 	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/item?id="+strconv.FormatInt(id, 10), nil)
 	req.RemoteAddr = "127.0.0.1:9"
@@ -190,6 +193,15 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("public admin item code=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "8.8.8.8:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	body, _ = io.ReadAll(rec.Result().Body)
+	if strings.Contains(string(body), `action="/admin/deep-link"`) {
+		t.Fatal("public item page must not show deep-link edit form")
 	}
 }
 
@@ -308,8 +320,11 @@ func TestDeepLinkPostAndItemPage(t *testing.T) {
 	if !strings.Contains(page, "打开网盘") || !strings.Contains(page, "/folder/deepFolder99") {
 		t.Fatalf("item page missing deep link UI")
 	}
-	if strings.Contains(page, `action="/admin/deep-link"`) || strings.Contains(page, `<dialog id="exclude-dialog"`) {
-		t.Fatal("user item page must not show admin forms")
+	if !strings.Contains(page, `action="/admin/deep-link"`) {
+		t.Fatal("loopback item page should show deep-link edit form")
+	}
+	if strings.Contains(page, `<dialog id="exclude-dialog"`) {
+		t.Fatal("user item page must not show exclude dialog")
 	}
 }
 

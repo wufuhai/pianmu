@@ -32,7 +32,7 @@ func (s *Server) deepLinkPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	http.Redirect(w, r, "/admin/item?id="+strconv.FormatInt(it.ID, 10), http.StatusSeeOther)
+	http.Redirect(w, r, "/item?id="+strconv.FormatInt(it.ID, 10), http.StatusSeeOther)
 }
 
 // applyDeepLink 若有本地深链 folder_id，覆盖打开 URL；挂载根链接仍保留在 Share.URL。
