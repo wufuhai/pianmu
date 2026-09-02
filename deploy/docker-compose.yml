@@ -7,19 +7,19 @@ services:
     container_name: pianmu
     restart: unless-stopped
     ports:
-      - "8787:8787"
+      - "127.0.0.1:18787:18787"
     environment:
       TZ: Asia/Shanghai
       PIANMU_DATA: /data
-      PIANMU_ADDR: ":8787"
+      PIANMU_ADDR: ":18787"
       PIANMU_INDEX_URL: https://tvv.tw/https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_INDEX_MIRRORS: https://ghproxy.net/https://raw.githubusercontent.com/xiaoyaDev/data/main,https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_REFRESH_INTERVAL: 168h
       PIANMU_REFRESH_HOUR: "3"
-      # 旁路（服务端直连；反代统一入口时加 PUBLIC_PATH，见 deploy/reverse-proxy/）
-      PIANMU_DEEPLINK_URL: http://127.0.0.1:8788
-      # PIANMU_DEEPLINK_PUBLIC_PATH: /_deeplink
+      # 服务端代理（容器内访问宿主机 published 端口）
+      PIANMU_DEEPLINK_URL: http://10.0.0.200:8788
+      PIANMU_DEEPLINK_PUBLIC_PATH: /_deeplink
       PIANMU_NAS_URL: http://10.0.0.100:8789
-      # PIANMU_NAS_PUBLIC_PATH: /_nas
+      PIANMU_NAS_PUBLIC_PATH: /_nas
     volumes:
       - ./data:/data
