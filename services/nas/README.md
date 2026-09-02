@@ -24,4 +24,4 @@ $env:GOARCH = "amd64"
 go build -o nasfetch ./cmd/nasfetch
 ```
 
-环境变量见 `AGENTS.md`。面板：`http://10.0.0.100:8789`（内网）。
+环境变量见 `AGENTS.md`。面板：`http://10.0.0.100:8789`（内网）；设置与 CLI 安装：`/settings`。

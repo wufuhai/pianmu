@@ -6,39 +6,52 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 
+	"pianmu-nas/internal/alicfg"
+	"pianmu-nas/internal/install"
 	"pianmu-nas/internal/pathx"
 	"pianmu-nas/internal/queue"
+	"pianmu-nas/internal/settings"
 	"pianmu-nas/internal/worker"
 )
 
-type Server struct {
-	Q      *queue.DB
-	W      *worker.Worker
-	PanDir string
-	SaveDir string
-	tpl    *template.Template
+type Options struct {
+	DataDir string
+	Q       *queue.DB
+	W       *worker.Worker
 }
 
-func New(q *queue.DB, w *worker.Worker, panDir, saveDir string) (*Server, error) {
-	tpl, err := template.New("home").Parse(homeHTML)
+type Server struct {
+	dataDir string
+	Q       *queue.DB
+	W       *worker.Worker
+	tpl     *template.Template
+}
+
+func New(opt Options) (*Server, error) {
+	tpl, err := template.New("nas").Parse(homeHTML + settingsHTML)
 	if err != nil {
 		return nil, err
 	}
-	return &Server{Q: q, W: w, PanDir: panDir, SaveDir: saveDir, tpl: tpl}, nil
+	return &Server{dataDir: opt.DataDir, Q: opt.Q, W: opt.W, tpl: tpl}, nil
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
+	mux.HandleFunc("GET /api/status", s.apiStatus)
 	mux.HandleFunc("GET /api/jobs", s.apiList)
 	mux.HandleFunc("GET /api/jobs/{id}", s.apiGet)
 	mux.HandleFunc("POST /api/jobs", s.apiEnqueue)
 	mux.HandleFunc("POST /api/jobs/{id}/pause", s.apiPause)
 	mux.HandleFunc("POST /api/jobs/{id}/resume", s.apiResume)
 	mux.HandleFunc("POST /api/jobs/{id}/priority", s.apiPrio)
+	mux.HandleFunc("POST /api/install-cli", s.apiInstallCLI)
+	mux.HandleFunc("GET /settings", s.settingsPage)
+	mux.HandleFunc("POST /settings", s.settingsSave)
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("POST /enqueue", s.formEnqueue)
 	return mux
@@ -64,6 +77,78 @@ func (s *Server) requireLAN(w http.ResponseWriter, r *http.Request) bool {
 	}
 	http.Error(w, "forbidden", http.StatusForbidden)
 	return false
+}
+
+func (s *Server) currentSettings() settings.Settings {
+	return settings.MergeEnv(s.dataDir)
+}
+
+func (s *Server) applySettings(st settings.Settings) {
+	bin := strings.TrimSpace(st.Bin)
+	if bin == "" {
+		bin = install.BinPath(s.dataDir)
+	}
+	s.W.SetConfig(worker.Config{
+		Bin:       bin,
+		ConfigDir: st.ConfigDir,
+		PanDir:    st.PanDir,
+		SaveDir:   st.SaveDir,
+	})
+}
+
+func (s *Server) pageData(msg string) map[string]any {
+	st := s.currentSettings()
+	bin := strings.TrimSpace(st.Bin)
+	if bin == "" {
+		bin = install.BinPath(s.dataDir)
+	}
+	cli := install.Inspect(s.dataDir, bin)
+	login := alicfg.LoginStatus(st.ConfigDir)
+	return map[string]any{
+		"Settings": st,
+		"CLI":      cli,
+		"Login":    login,
+		"Message":  msg,
+	}
+}
+
+func (s *Server) apiStatus(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLAN(w, r) {
+		return
+	}
+	st := s.currentSettings()
+	bin := strings.TrimSpace(st.Bin)
+	if bin == "" {
+		bin = install.BinPath(s.dataDir)
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"settings": st,
+		"cli":      install.Inspect(s.dataDir, bin),
+		"login":    alicfg.LoginStatus(st.ConfigDir),
+	})
+}
+
+func (s *Server) apiInstallCLI(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLAN(w, r) {
+		return
+	}
+	force := r.FormValue("force") == "1"
+	bin, err := install.Ensure(s.dataDir, force)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(500)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	st := s.currentSettings()
+	if strings.TrimSpace(os.Getenv("PIANMU_NAS_BIN")) == "" {
+		st.Bin = bin
+		_ = settings.Save(s.dataDir, st)
+	}
+	s.applySettings(st)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "bin": bin, "cli": install.Inspect(s.dataDir, bin)})
 }
 
 type enqueueReq struct {
@@ -223,18 +308,77 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	counts, _ := s.Q.Counts()
+	data := s.pageData("")
+	data["Jobs"] = jobs
+	data["Counts"] = counts
+	cfg := s.W.Config()
+	data["PanDir"] = cfg.PanDir
+	data["SaveDir"] = cfg.SaveDir
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tpl.Execute(w, map[string]any{
-		"Jobs":    jobs,
-		"Counts":  counts,
-		"PanDir":  s.PanDir,
-		"SaveDir": s.SaveDir,
-	}); err != nil {
+	if err := s.tpl.ExecuteTemplate(w, "home", data); err != nil {
 		log.Print(err)
 	}
 }
 
-const homeHTML = `<!doctype html>
+func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLAN(w, r) {
+		return
+	}
+	data := s.pageData("")
+	if r.URL.Query().Get("saved") == "1" {
+		data["Saved"] = true
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := s.tpl.ExecuteTemplate(w, "settings", data); err != nil {
+		log.Print(err)
+	}
+}
+
+func (s *Server) settingsSave(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLAN(w, r) {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	cur := s.currentSettings()
+	st := settings.Settings{
+		ConfigDir:   strings.TrimSpace(r.FormValue("config_dir")),
+		Bin:         strings.TrimSpace(r.FormValue("bin")),
+		PanDir:      strings.TrimSpace(r.FormValue("pan_dir")),
+		PanFolderID: strings.TrimSpace(r.FormValue("pan_folder_id")),
+		SaveDir:     strings.TrimSpace(r.FormValue("save_dir")),
+	}
+	if st.ConfigDir == "" {
+		st.ConfigDir = cur.ConfigDir
+	}
+	if st.PanDir == "" {
+		st.PanDir = cur.PanDir
+	}
+	if st.SaveDir == "" {
+		st.SaveDir = cur.SaveDir
+	}
+	if strings.TrimSpace(os.Getenv("PIANMU_NAS_BIN")) != "" {
+		st.Bin = cur.Bin
+	}
+	if err := settings.Save(s.dataDir, st); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	if err := os.MkdirAll(st.ConfigDir, 0o700); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	if err := os.MkdirAll(st.SaveDir, 0o755); err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	s.applySettings(settings.MergeEnv(s.dataDir))
+	http.Redirect(w, r, "/settings?saved=1", http.StatusSeeOther)
+}
+
+const homeHTML = `{{define "home"}}<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pianmu NAS 落盘</title>
@@ -243,13 +387,26 @@ body{font:15px/1.45 system-ui,sans-serif;margin:24px;max-width:960px;color:#222}
 table{border-collapse:collapse;width:100%}
 th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
 .muted{color:#666;font-size:13px}
+.ok{color:#0a7}
+.warn{color:#a60}
 code{font-size:12px}
 form.inline{display:inline}
 button{margin-right:4px}
 .log{white-space:pre-wrap;font:12px/1.3 ui-monospace,monospace;max-height:6em;overflow:auto;color:#444}
+.card{border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin:12px 0}
+nav a{margin-right:12px}
 </style>
+<nav><a href="/">队列</a><a href="/settings">设置</a></nav>
 <h1>pianmu NAS 落盘</h1>
-<p class="muted">转存目标 <code>{{.PanDir}}</code> · 本地 <code>{{.SaveDir}}</code> · 只转一条，不用官方 save</p>
+<div class="card">
+<p><strong>CLI</strong>
+{{if .CLI.Exists}}<span class="ok">已安装</span>{{else}}<span class="warn">未安装</span>{{end}}
+· <code>{{.CLI.BinPath}}</code>
+{{if .CLI.Version}}· {{.CLI.Version}}{{end}}
+</p>
+<p><strong>登录</strong> {{.Login.Message}}</p>
+<p class="muted">转存 <code>{{.PanDir}}</code> · 本地 <code>{{.SaveDir}}</code> · 只转一条，不用官方 save</p>
+</div>
 <p>
 待处理 {{index .Counts "pending"}}
 · 转存中 {{index .Counts "saving"}}
@@ -296,4 +453,60 @@ button{margin-right:4px}
 </tbody>
 </table>
 <script>setTimeout(function(){location.reload()},4000)</script>
-`
+{{end}}`
+
+const settingsHTML = `{{define "settings"}}<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS 设置 · pianmu</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;max-width:720px;color:#222}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input[type=text]{width:100%;box-sizing:border-box;padding:8px;font:inherit}
+.muted{color:#666;font-size:13px}
+.ok{color:#0a7}
+.warn{color:#a60}
+.card{border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin:12px 0}
+nav a{margin-right:12px}
+button{padding:8px 14px;font:inherit;cursor:pointer}
+</style>
+<nav><a href="/">队列</a><strong>设置</strong></nav>
+<h1>NAS 设置</h1>
+{{if .Saved}}<p class="ok">已保存</p>{{end}}
+<div class="card">
+<p><strong>CLI</strong>
+{{if .CLI.Exists}}<span class="ok">已安装</span>{{else}}<span class="warn">未安装</span>{{end}}
+· <code>{{.CLI.BinPath}}</code>
+{{if .CLI.Version}}<br>{{.CLI.Version}}{{else if .CLI.VersionErr}}<br><span class="warn">{{.CLI.VersionErr}}</span>{{end}}
+</p>
+<p><strong>登录</strong> {{.Login.Message}}</p>
+<p class="muted">网页扫码登录为 P1；目前请在 NAS 上对官方 aliyunpan 执行 <code>login</code>（授权 + 扫码两次），配置写入下方「配置目录」。</p>
+<p>
+<button type="button" id="install-btn">安装 / 更新 CLI</button>
+<span id="install-msg" class="muted"></span>
+</p>
+</div>
+<form method="post" action="/settings">
+<label>配置目录 <span class="muted">ALIYUNPAN_CONFIG_DIR</span></label>
+<input type="text" name="config_dir" value="{{.Settings.ConfigDir}}" required>
+<label>CLI 路径 <span class="muted">留空则用 {data}/bin/aliyunpan；环境变量 PIANMU_NAS_BIN 优先</span></label>
+<input type="text" name="bin" value="{{.Settings.Bin}}" placeholder="自动安装后填入">
+<label>云盘父路径 <span class="muted">PIANMU_NAS_PAN_DIR</span></label>
+<input type="text" name="pan_dir" value="{{.Settings.PanDir}}" required>
+<label>云盘父 folder_id <span class="muted">预留，转存仍以路径为准</span></label>
+<input type="text" name="pan_folder_id" value="{{.Settings.PanFolderID}}" placeholder="可选">
+<label>本地落盘目录 <span class="muted">PIANMU_NAS_SAVE_DIR</span></label>
+<input type="text" name="save_dir" value="{{.Settings.SaveDir}}" required>
+<p><button type="submit">保存设置</button></p>
+</form>
+<script>
+document.getElementById('install-btn').onclick=function(){
+  var m=document.getElementById('install-msg');
+  m.textContent='下载中…';
+  fetch('/api/install-cli',{method:'POST'}).then(function(r){return r.json()}).then(function(j){
+    m.textContent=j.ok?('完成：'+j.bin):(j.error||'失败');
+    if(j.ok) setTimeout(function(){location.reload()},800);
+  }).catch(function(e){m.textContent=e;});
+};
+</script>
+{{end}}`

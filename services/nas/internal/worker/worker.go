@@ -26,13 +26,27 @@ type Config struct {
 }
 
 type Worker struct {
-	Q   *queue.DB
-	Cfg Config
+	Q *queue.DB
+
+	cfgMu sync.RWMutex
+	Cfg   Config
 
 	mu     sync.Mutex
 	cmd    *exec.Cmd
 	jobID  int64
 	cancel context.CancelFunc
+}
+
+func (w *Worker) SetConfig(c Config) {
+	w.cfgMu.Lock()
+	w.Cfg = c
+	w.cfgMu.Unlock()
+}
+
+func (w *Worker) Config() Config {
+	w.cfgMu.RLock()
+	defer w.cfgMu.RUnlock()
+	return w.Cfg
 }
 
 func (w *Worker) CancelCurrent() {
@@ -79,7 +93,8 @@ func (w *Worker) run(j *queue.Job) {
 		_ = w.Q.AppendLog(j.ID, err.Error())
 	}
 
-	cfg, err := alicfg.Load(w.Cfg.ConfigDir)
+	cfgSnap := w.Config()
+	cfg, err := alicfg.Load(cfgSnap.ConfigDir)
 	if err != nil {
 		w.fail(j, err)
 		return
@@ -106,7 +121,7 @@ func (w *Worker) run(j *queue.Job) {
 
 	folder := pathx.FolderName(j.Title, j.RelPath)
 	_ = w.Q.SetStatus(j.ID, "saving", "", "")
-	res, err := save.One(cfg, w.Cfg.PanDir, folder, j.ShareID, j.SharePwd, item)
+	res, err := save.One(cfg, cfgSnap.PanDir, folder, j.ShareID, j.SharePwd, item)
 	if err != nil {
 		if w.wasPaused(j.ID) {
 			return
@@ -143,13 +158,14 @@ func (w *Worker) wasPaused(id int64) bool {
 }
 
 func (w *Worker) refreshLogin() error {
-	if w.Cfg.Bin == "" {
+	cfg := w.Config()
+	if cfg.Bin == "" {
 		return fmt.Errorf("aliyunpan binary not set")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, w.Cfg.Bin, "who")
-	cmd.Env = append(os.Environ(), "ALIYUNPAN_CONFIG_DIR="+w.Cfg.ConfigDir)
+	cmd := exec.CommandContext(ctx, cfg.Bin, "who")
+	cmd.Env = append(os.Environ(), "ALIYUNPAN_CONFIG_DIR="+cfg.ConfigDir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("aliyunpan who: %v %s", err, truncate(string(out), 200))
@@ -158,15 +174,16 @@ func (w *Worker) refreshLogin() error {
 }
 
 func (w *Worker) download(jobID int64, panPath string) error {
-	if w.Cfg.SaveDir == "" {
+	cfg := w.Config()
+	if cfg.SaveDir == "" {
 		return fmt.Errorf("PIANMU_NAS_SAVE_DIR empty")
 	}
-	if err := os.MkdirAll(w.Cfg.SaveDir, 0o755); err != nil {
+	if err := os.MkdirAll(cfg.SaveDir, 0o755); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, w.Cfg.Bin, "download", "--saveto", w.Cfg.SaveDir, panPath, "-p", "1", "-sp", "3")
-	cmd.Env = append(os.Environ(), "ALIYUNPAN_CONFIG_DIR="+w.Cfg.ConfigDir)
+	cmd := exec.CommandContext(ctx, cfg.Bin, "download", "--saveto", cfg.SaveDir, panPath, "-p", "1", "-sp", "3")
+	cmd.Env = append(os.Environ(), "ALIYUNPAN_CONFIG_DIR="+cfg.ConfigDir)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()

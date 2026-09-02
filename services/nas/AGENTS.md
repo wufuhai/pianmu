@@ -6,7 +6,7 @@
 
 - pianmu 只发任务（条目资料），不读 token、不转存、不下载。
 - **禁止**官方 `aliyunpan save`（会拷分享根目录）。
-- 下载用 Z4Pro 上已装的 [tickstep/aliyunpan](https://github.com/tickstep/aliyunpan) 发布包，不维护整份 CLI fork。
+- 下载用 Z4Pro 上 [tickstep/aliyunpan](https://github.com/tickstep/aliyunpan) **Release 二进制**（`internal/install` 可自动下载；见 `docs/manage.md`），不维护 `pianmu-aliyunpan` fork。
 - 115 / PikPak / 夸克不做。
 - 未开通「三方应用权益包」时下载约 1.5MB/s，这是官方限制。
 
@@ -25,9 +25,10 @@
 
 ```
 ALIYUNPAN_CONFIG_DIR=/tmp/zfsv3/sata11/17817887760/data/docker/aliyunpan-sync
-PIANMU_NAS_BIN=/tmp/zfsv3/sata11/17817887760/data/docker/aliyunpan-sync/aliyunpan-v0.4.0-linux-amd64/aliyunpan
 PIANMU_NAS_PAN_DIR=/新影视资源库小能储存文件夹
 ```
+
+`PIANMU_NAS_BIN` 可选；未设时自动安装到 `{PIANMU_NAS_DATA}/bin/aliyunpan`。管理页：`http://10.0.0.100:8789/settings`（或 `/_nas/settings`）。
 
 二进制与队列：`.../aliyunpan-sync/pianmu-nas/`。`bash serve.sh` 即可。`影视资源` 是 root 所有：普通用户落到 `pianmu-nas/downloads`；`sudo bash serve.sh` 才写入片库。
 
