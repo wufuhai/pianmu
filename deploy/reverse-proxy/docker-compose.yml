@@ -1,0 +1,13 @@
+# 可选：与 pianmu / deeplink 同机部署时启用。
+# 1. pianmu 环境变量 PIANMU_ADDR=127.0.0.1:18787（勿再对外直接映射 8787）
+# 2. pianmu 增加 PIANMU_DEEPLINK_PUBLIC_PATH=/_deeplink  PIANMU_NAS_PUBLIC_PATH=/_nas
+# 3. docker compose up -d
+
+services:
+  caddy:
+    image: docker.m.daocloud.io/library/caddy:2-alpine
+    container_name: pianmu-gateway
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro

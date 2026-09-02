@@ -4,5 +4,11 @@
 *.exe
 /pianmu
 /deploy/pianmu
+/services/deeplink/data/
+/services/deeplink/deeplink
+/services/deeplink/deploy/deeplink
+/services/nas/data/
+/services/nas/nasfetch
+/services/nas/downloads/
 .DS_Store
 /.workbuddy/

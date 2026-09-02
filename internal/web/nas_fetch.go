@@ -31,6 +31,9 @@ func nasDashboardURL() string {
 	if !probeNasAlive(base) {
 		return ""
 	}
+	if p := strings.TrimSpace(os.Getenv("PIANMU_NAS_PUBLIC_PATH")); p != "" {
+		return strings.TrimRight(p, "/") + "/"
+	}
 	return base
 }
 

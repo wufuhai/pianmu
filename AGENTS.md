@@ -34,20 +34,23 @@ SSH 别名已在用户本机配置好，直接用。
 本机对照：http://127.0.0.1:8787  
 线上：http://10.0.0.200:8787
 
-## 代码地图
+## 代码地图（monorepo）
 
 ```
-cmd/pianmu/main.go          入口；有本地 update.zip 则启动时重灌分享
-internal/index/index.go     拉 version.txt / index.zip；parseLine
-internal/index/storages.go  拉 update.zip；解析 x_storages，丢掉 refresh_token
-internal/store/store.go     SQLite、分享最长前缀、ShareDeepURL
-internal/store/browse.go    分类 / 目录浏览 / 高分推荐
-internal/store/source.go    来源标签、PosterThumb、评分校验
-internal/web/               HTTP + 内嵌 templates
-deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go）
+cmd/pianmu/                 片目入口
+internal/                   片目核心（index / store / web）
+services/deeplink/          深链旁路（模块 pianmu-deeplink）
+  cmd/deeplink/             入队 / worker / :8788 面板
+  docs/resolve.md           单条定位逻辑
+  deploy/                   iStoreOS 镜像
+services/nas/               NAS 落盘旁路（模块 pianmu-nas）
+  cmd/nasfetch/             单条转存 + aliyunpan CLI
+  serve.sh                  Z4Pro 启动脚本
+deploy/                     片目 Docker
+deploy/reverse-proxy/       可选 Caddy，浏览器统一 :8787
 ```
 
-栈：Go 1.22 + `modernc.org/sqlite` + 内嵌 HTML，**无 CGO**。模块名 `pianmu`。
+根目录 `go.work` 串联三模块。片目栈：Go 1.22 + `modernc.org/sqlite` + 内嵌 HTML，**无 CGO**。模块名 `pianmu`。
 
 环境变量：
 
@@ -58,8 +61,10 @@ deploy/                     iStoreOS runtime 镜像（不要在设备上编 Go�
 - `PIANMU_PUBLIC=1` 关掉 `/admin*`（排除、更新目录、改频率、定位扫描等；默认私网来源可管理；Docker 桥接 IP 也算内网）
 - `PIANMU_REFRESH_INTERVAL` 默认 `168h`（每周）。只接受 `24h`/`72h`/`168h`/`336h`/`720h`/`off`（或 `never`/`0`）；页面保存的值优先
 - `PIANMU_REFRESH_HOUR` 默认 `3`（本地时区凌晨 3 点窗口自动拉目录）
-- `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（如 `http://10.0.0.200:8788`）。管理页无深链时可「帮我定位文件夹」：`POST /admin/deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见旁路仓库 `docs/resolve.md`。
-- `PIANMU_NAS_URL` NAS 落盘旁路（如 `http://10.0.0.100:8789`）。内网条目页「下载到 NAS」：`POST /admin/nas-fetch` 代理到 nasfetch `POST /api/jobs`。只转存这一条到独立文件夹，再由官方 aliyunpan CLI 下载。**不会**整库 save。看片不走极空间网页（5055 / zconnect.cn）；用 WebDAV 或极空间影视 App。完成后记 NAS 本机路径即可。
+- `PIANMU_DEEPLINK_URL` 旁路扫描器根地址（服务端代理用，如 `http://127.0.0.1:8788`）。管理页无深链时可「帮我定位文件夹」：`POST /admin/deeplink-scan`（form `id`）代理到 deeplink `POST /api/scan-item`，**只入队这一条**，不整分享扫。查找逻辑见 [`services/deeplink/docs/resolve.md`](services/deeplink/docs/resolve.md)。
+- `PIANMU_DEEPLINK_PUBLIC_PATH` 可选，反代统一入口时管理页链接（如 `/_deeplink`）；须与 `deploy/reverse-proxy/Caddyfile` 一致。
+- `PIANMU_NAS_URL` NAS 落盘旁路（服务端，如 `http://10.0.0.100:8789`）。内网条目页「下载到 NAS」：`POST /admin/nas-fetch` 代理到 nasfetch `POST /api/jobs`。只转存这一条到独立文件夹，再由官方 aliyunpan CLI 下载。**不会**整库 save。看片不走极空间网页（5055 / zconnect.cn）；用 WebDAV 或极空间影视 App。完成后记 NAS 本机路径即可。
+- `PIANMU_NAS_PUBLIC_PATH` 可选，反代时管理页链接（如 `/_nas`）。
 
 管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表。条目页 `/item` 内网可直接改 folder_id、帮我定位；排除仍在 `/admin/item?id=`。
 
@@ -83,6 +88,8 @@ $env:GOPROXY = "https://goproxy.cn,direct"
 Remove-Item Env:GOOS -ErrorAction SilentlyContinue
 Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
 go test ./internal/store ./internal/index ./internal/web
+go test ./services/deeplink/...
+go test ./services/nas/...
 go run ./cmd/pianmu
 ```
 
@@ -114,9 +121,14 @@ $env:CGO_ENABLED = "0"
 $env:GOOS = "linux"
 $env:GOARCH = "amd64"
 go build -o deploy/pianmu ./cmd/pianmu
+go build -o services/deeplink/deploy/deeplink ./services/deeplink/cmd/deeplink
 scp deploy/Dockerfile,deploy/docker-compose.yml,deploy/pianmu istoreos:/root/pianmu/
+scp services/deeplink/deploy/Dockerfile,services/deeplink/deploy/docker-compose.yml,services/deeplink/deploy/deeplink istoreos:/root/pianmu-deeplink/
 ssh istoreos "cd /root/pianmu && docker compose up -d --build --force-recreate"
+ssh istoreos "cd /root/pianmu-deeplink && docker compose up -d --build --force-recreate"
 ```
+
+NAS（Z4Pro）：`go build -o services/nas/nasfetch ./services/nas/cmd/nasfetch`，scp 后 `bash serve.sh`（路径见 `services/nas/AGENTS.md`）。
 
 验证：本机与 `http://10.0.0.200:8787`、`/health` 都应为新版本。查日志：`ssh istoreos "docker logs pianmu --tail 80"`。
 

@@ -1,0 +1,6 @@
+/data/
+/tmp/
+/nasfetch
+/nasfetch.exe
+*.exe
+.DS_Store

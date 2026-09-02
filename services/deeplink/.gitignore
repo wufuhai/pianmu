@@ -1,0 +1,12 @@
+/data/
+*.exe
+/deeplink
+/deploy/deeplink
+/deploy/pianmu-deeplink
+/bin/
+*.db
+*.db-wal
+*.db-shm
+*.csv
+!testdata/**
+.DS_Store

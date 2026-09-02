@@ -24,6 +24,7 @@ func (s *Server) canRequestDeeplinkScan(r *http.Request) bool {
 }
 
 // deeplinkDashboardURL 内网设置里用：配置了地址且探活成功才返回，避免挂死链。
+// 若设 PIANMU_DEEPLINK_PUBLIC_PATH（如 /_deeplink），返回同源路径供反代统一入口。
 func deeplinkDashboardURL() string {
 	base := deeplinkBaseURL()
 	if base == "" {
@@ -31,6 +32,9 @@ func deeplinkDashboardURL() string {
 	}
 	if !probeDeeplinkAlive(base) {
 		return ""
+	}
+	if p := strings.TrimSpace(os.Getenv("PIANMU_DEEPLINK_PUBLIC_PATH")); p != "" {
+		return strings.TrimRight(p, "/") + "/"
 	}
 	return base
 }

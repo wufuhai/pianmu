@@ -9,6 +9,8 @@
 
 接手开发请先读 [`AGENTS.md`](AGENTS.md)。家宽拓扑、部署命令、已知限制和下一步都在那里。
 
+旁路服务已迁入本仓库：`services/deeplink`（:8788）、`services/nas`（:8789）。根目录 `go.work` 串联三模块。可选统一入口见 [`deploy/reverse-proxy/`](deploy/reverse-proxy/)。
+
 ## 栈
 
 - Go 单二进制 + 内嵌 HTML（无 CGO）

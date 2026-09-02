@@ -1,0 +1,19 @@
+# 统一入口：浏览器只访问 :8787
+# 前提：pianmu 改听 127.0.0.1:18787（见 README），deeplink 仍 :8788，nas 在 Z4Pro :8789
+
+:8787 {
+	# 深链队列面板 + API（去掉前缀后转发）
+	handle_path /_deeplink/* {
+		reverse_proxy 127.0.0.1:8788
+	}
+
+	# NAS 落盘面板 + API
+	handle_path /_nas/* {
+		reverse_proxy 10.0.0.100:8789
+	}
+
+	# 片目（浏览 / admin / 代理 POST）
+	handle {
+		reverse_proxy 127.0.0.1:18787
+	}
+}

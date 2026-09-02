@@ -1,0 +1,20 @@
+services:
+  deeplink:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pianmu-deeplink:runtime
+    container_name: pianmu-deeplink
+    restart: unless-stopped
+    ports:
+      - "8788:8788"
+    environment:
+      TZ: Asia/Shanghai
+      PIANMU_DB: /pianmu/pianmu.db
+      PIANMU_DEEPLINK_DATA: /data
+      PIANMU_DEEPLINK_ADDR: ":8788"
+      PIANMU_DEEPLINK_SYNC: 30m
+      PIANMU_DEEPLINK_INTERVAL: 12s
+    volumes:
+      - /root/pianmu/data:/pianmu:rw
+      - ./data:/data

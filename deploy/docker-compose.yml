@@ -16,8 +16,10 @@ services:
       PIANMU_INDEX_MIRRORS: https://ghproxy.net/https://raw.githubusercontent.com/xiaoyaDev/data/main,https://raw.githubusercontent.com/xiaoyaDev/data/main
       PIANMU_REFRESH_INTERVAL: 168h
       PIANMU_REFRESH_HOUR: "3"
-      # 旁路深链扫描器；内网条目页可「帮我定位文件夹」
-      PIANMU_DEEPLINK_URL: http://10.0.0.200:8788
+      # 旁路（服务端直连；反代统一入口时加 PUBLIC_PATH，见 deploy/reverse-proxy/）
+      PIANMU_DEEPLINK_URL: http://127.0.0.1:8788
+      # PIANMU_DEEPLINK_PUBLIC_PATH: /_deeplink
       PIANMU_NAS_URL: http://10.0.0.100:8789
+      # PIANMU_NAS_PUBLIC_PATH: /_nas
     volumes:
       - ./data:/data
