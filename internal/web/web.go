@@ -142,6 +142,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /favicon.svg", s.favicon)
 	mux.HandleFunc("GET /ph/{cat}", s.posterPHFile)
+	mux.HandleFunc("GET /login", s.loginPage)
+	mux.HandleFunc("POST /login", s.loginPost)
+	mux.HandleFunc("GET /register", s.registerPage)
+	mux.HandleFunc("POST /register", s.registerPost)
+	mux.HandleFunc("POST /logout", s.logoutPost)
+	mux.HandleFunc("GET /admin/users", s.requireManage(s.adminUsers))
+	mux.HandleFunc("POST /admin/users/approve", s.requireManage(s.adminUserApprove))
+	mux.HandleFunc("POST /admin/users/disable", s.requireManage(s.adminUserDisable))
+	mux.HandleFunc("GET /admin/password", s.requireManage(s.adminPasswordPage))
+	mux.HandleFunc("POST /admin/password", s.requireManage(s.adminPasswordPost))
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /item", s.item)
 	mux.HandleFunc("GET /admin", s.requireManage(s.adminHome))
@@ -149,15 +159,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /admin/item", s.requireManage(s.adminItem))
 	mux.HandleFunc("POST /admin/exclude", s.requireManage(s.excludePost))
 	mux.HandleFunc("POST /admin/deep-link", s.requireManage(s.deepLinkPost))
+	mux.HandleFunc("POST /deep-link", s.requireRegistered(s.deepLinkPost))
 	mux.HandleFunc("POST /admin/deeplink-scan", s.requireManage(s.deeplinkScanPost))
+	mux.HandleFunc("POST /deeplink-scan", s.requireRegistered(s.deeplinkScanPost))
 	mux.HandleFunc("POST /admin/nas-fetch", s.requireManage(s.nasFetchPost))
+	mux.HandleFunc("POST /nas-fetch", s.requireRegistered(s.nasFetchPost))
 	mux.HandleFunc("POST /admin/refresh", s.requireManage(s.refresh))
 	mux.HandleFunc("POST /admin/refresh-interval", s.requireManage(s.refreshIntervalPost))
 	mux.HandleFunc("GET /excludes", s.legacyAdminRedirect("/admin/excludes"))
 	mux.HandleFunc("POST /exclude", s.legacyAdminRedirect("/admin/exclude"))
-	mux.HandleFunc("POST /deep-link", s.legacyAdminRedirect("/admin/deep-link"))
-	mux.HandleFunc("POST /deeplink-scan", s.legacyAdminRedirect("/admin/deeplink-scan"))
-	mux.HandleFunc("POST /nas-fetch", s.legacyAdminRedirect("/admin/nas-fetch"))
 	mux.HandleFunc("POST /refresh", s.legacyAdminRedirect("/admin/refresh"))
 	mux.HandleFunc("POST /refresh-interval", s.legacyAdminRedirect("/admin/refresh-interval"))
 	mux.HandleFunc("GET /api/status", s.status)
@@ -389,6 +399,7 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		"RawTotal":   rawTotal,
 		"Grouped":    grouped,
 	}
+	s.mergeAuthView(data, r)
 	s.render(w, "home.html", data)
 }
 
@@ -599,6 +610,7 @@ func (s *Server) item(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.mergeAuthView(data, r)
 	s.render(w, "item.html", data)
 }
 

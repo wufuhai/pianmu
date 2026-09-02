@@ -141,11 +141,11 @@
             {{end}}
           </dl>
           {{if and .CanEditDeepLink .HasShare}}
-          <form class="deep-form" action="/admin/deep-link" method="post">
+          <form class="deep-form" action="/deep-link" method="post">
             <label>精确文件夹 ID
               <input type="text" name="folder_id" value="{{.DeepFolderID}}" autocomplete="off" spellcheck="false" placeholder="留空清除；从盘站地址栏 /folder/ 后复制">
             </label>
-            <p class="hint">内网可改。填<strong>所在文件夹</strong>的 id（不是单文件）。打开网盘后若文件很多，用上方文件名 Ctrl+F。</p>
+            <p class="hint">登录用户可改。填<strong>所在文件夹</strong>的 id（不是单文件）。打开网盘后若文件很多，用上方文件名 Ctrl+F。</p>
             <input type="hidden" name="id" value="{{.Item.ID}}">
             <button class="btn" type="submit">保存位置</button>
           </form>

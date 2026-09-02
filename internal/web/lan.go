@@ -79,13 +79,4 @@ func sameOrigin(r *http.Request) bool {
 	return false
 }
 
-func (s *Server) canManage(r *http.Request) bool {
-	if s.Public {
-		return false
-	}
-	return privateSource(r)
-}
-
-func (s *Server) allowExclude(r *http.Request) bool {
-	return s.canManage(r)
-}
+// canManage 与 allowExclude 见 auth.go

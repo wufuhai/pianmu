@@ -97,7 +97,10 @@ UPDATE items SET source = 'quark' WHERE source = 'aliyun' AND (lower(category) =
 	if err := s.migrateDeepLinks(); err != nil {
 		return err
 	}
-	return s.migrateDeepLinkInterest()
+	if err := s.migrateDeepLinkInterest(); err != nil {
+		return err
+	}
+	return s.migrateUsers()
 }
 
 func (s *Store) Meta(key string) (string, error) {

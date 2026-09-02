@@ -68,6 +68,8 @@ deploy/reverse-proxy/       可选 Caddy，浏览器统一 :8787
 
 管理入口（内网限定，书签即可；公网页不放链接）：`http://127.0.0.1:8787/admin`。含目录更新、排除列表。条目页 `/item` 内网可直接改 folder_id、帮我定位；排除仍在 `/admin/item?id=`。
 
+**用户权限（三类）：** 内网 IP 视同管理员（与现行为一致）；外网匿名仅浏览/搜/看分享链接；外网注册用户经 `/register` 提交、管理员在 `/admin/users` 审批后可改深链、定位、NAS 落盘；外网 admin 账号需先在 `/admin/password` 设密码后 `/login`。
+
 index 行：`path#title#douban_id#rating#poster[#year...]`。`parts[5]` 是 4 位数字才当年份。海报 URL 入库前走 `store.PosterThumb`（`/photo/l|raw|m/` → `s_ratio_poster`）。
 
 分享：`ResolveShare` 对 `mount_path` 最长前缀。阿里云 URL：`/s/{id}/folder/{root_folder_id}`，有码 `?pwd=`。`root` 当空。115 只用 `/s/{code}`，忽略 folder。PikPak 有 folder 时是 `/s/{id}/{folder}`。条目页展示可复制 `RelPath`。

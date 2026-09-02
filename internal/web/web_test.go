@@ -165,7 +165,7 @@ func TestExcludePostAllowsLoopbackAndDocker(t *testing.T) {
 	if rec.Code != 200 || strings.Contains(string(body), `data-exclude-open data-id`) || strings.Contains(string(body), `<dialog id="exclude-dialog"`) {
 		t.Fatalf("public item page must not show exclude, code=%d", rec.Code)
 	}
-	if !strings.Contains(string(body), `action="/admin/deep-link"`) {
+	if !strings.Contains(string(body), `action="/deep-link"`) {
 		t.Fatal("loopback item page should show deep-link edit form")
 	}
 
@@ -320,7 +320,7 @@ func TestDeepLinkPostAndItemPage(t *testing.T) {
 	if !strings.Contains(page, "打开网盘") || !strings.Contains(page, "/folder/deepFolder99") {
 		t.Fatalf("item page missing deep link UI")
 	}
-	if !strings.Contains(page, `action="/admin/deep-link"`) {
+	if !strings.Contains(page, `action="/deep-link"`) {
 		t.Fatal("loopback item page should show deep-link edit form")
 	}
 	if strings.Contains(page, `<dialog id="exclude-dialog"`) {

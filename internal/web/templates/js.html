@@ -309,7 +309,7 @@
         if (msgEl) { msgEl.textContent = "正在加入定位队列…"; }
         var body = new URLSearchParams();
         body.set("id", id);
-        fetch("/admin/deeplink-scan", {
+        fetch("/deeplink-scan", {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
@@ -355,7 +355,7 @@
         if (nmsg) { nmsg.textContent = "正在加入落盘队列…"; }
         var nbody = new URLSearchParams();
         nbody.set("id", nid);
-        fetch("/admin/nas-fetch", {
+        fetch("/nas-fetch", {
           method: "POST",
           headers: {
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",

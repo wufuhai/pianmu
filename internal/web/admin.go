@@ -47,6 +47,7 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 		"ExcludeN": excludeN,
 	}
 	mergeView(data, s.manageView(r))
+	s.mergeAuthView(data, r)
 	s.render(w, "admin.html", data)
 }
 
@@ -66,6 +67,7 @@ func (s *Server) adminItem(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.mergeAuthView(data, r)
 	s.render(w, "admin_item.html", data)
 }
 
@@ -120,7 +122,7 @@ func (s *Server) itemView(r *http.Request, it store.Item, admin bool) (map[strin
 		already, _ = s.Store.PathIsExcluded(it.Path)
 	}
 
-	canEditDeepLink := s.canManage(r)
+	canEditDeepLink := s.canRegisteredActions(r)
 	deepURL, deepFolder, hasDeep := applyDeepLink(s.Store, it, sh, ok)
 	openURL := ""
 	if hasDeep && deepURL != "" {
@@ -132,8 +134,8 @@ func (s *Server) itemView(r *http.Request, it store.Item, admin bool) (map[strin
 	if ok && !hasDeep {
 		_ = s.Store.TouchDeepLinkInterest(it.Path, it.ID, it.Title, it.Source)
 	}
-	canScan := s.canRequestDeeplinkScan(r) && ok && !hasDeep && isAliyunShareDriver(sh.Driver)
-	canNas := s.canRequestNasFetch(r) && ok && sh.RelPath != "" && isAliyunShareDriver(sh.Driver)
+	canScan := s.canRegisteredActions(r) && deeplinkBaseURL() != "" && ok && !hasDeep && isAliyunShareDriver(sh.Driver)
+	canNas := s.canRegisteredActions(r) && nasBaseURL() != "" && ok && sh.RelPath != "" && isAliyunShareDriver(sh.Driver)
 
 	data := map[string]any{
 		"Item":            it,

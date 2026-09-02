@@ -24,6 +24,13 @@
 
 {{define "topactions"}}
 <div class="top-actions">
+  {{if .AuthUser}}
+  <span class="auth-user muted" title="{{.AuthRole}}">{{.AuthUser}}</span>
+  <form class="inline-logout" method="post" action="/logout"><button class="btn" type="submit">退出</button></form>
+  {{else if .ShowAuthLinks}}
+  <a class="btn" href="/login">登录</a>
+  <a class="btn" href="/register">注册</a>
+  {{end}}
   <button class="btn icon theme-btn" id="theme-btn" type="button" title="切换亮色 / 暗色" aria-label="切换亮色或暗色">
     {{template "sunicon"}}{{template "moonicon"}}
   </button>

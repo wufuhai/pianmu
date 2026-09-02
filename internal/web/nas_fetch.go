@@ -20,7 +20,7 @@ func nasBaseURL() string {
 }
 
 func (s *Server) canRequestNasFetch(r *http.Request) bool {
-	return s.allowExclude(r) && nasBaseURL() != ""
+	return s.canRegisteredActions(r) && nasBaseURL() != ""
 }
 
 func nasDashboardURL() string {

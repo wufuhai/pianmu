@@ -20,7 +20,7 @@ func deeplinkBaseURL() string {
 }
 
 func (s *Server) canRequestDeeplinkScan(r *http.Request) bool {
-	return s.allowExclude(r) && deeplinkBaseURL() != ""
+	return s.canRegisteredActions(r) && deeplinkBaseURL() != ""
 }
 
 // deeplinkDashboardURL 内网设置里用：配置了地址且探活成功才返回，避免挂死链。
