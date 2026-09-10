@@ -1,67 +1,56 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>用户审批 · 片目</title>
-  {{template "libcss"}}
-</head>
-<body>
-  <header class="top"><div class="top-inner">{{template "topstart"}}{{template "topactions" .}}</div></header>
-  <main class="wrap">
-    <p class="meta"><a class="back" href="/admin">← 目录管理</a></p>
-    <h1 class="item-title">用户审批</h1>
-    {{if not .AdminHasPass}}
-    <p class="hint" style="color:#a60">远程管理员账号尚未设置密码，请先在 <a href="/admin/password">管理员密码</a> 页设置。</p>
-    {{end}}
-    <section class="share admin-panel">
-      <div class="stitle">待审批</div>
-      {{if .Pending}}
-      <table class="tbl">
-        <thead><tr><th>用户名</th><th>注册时间</th><th></th></tr></thead>
-        <tbody>
-        {{range .Pending}}
-        <tr>
-          <td>{{.Username}}</td>
-          <td>{{.CreatedAt}}</td>
-          <td>
-            <form method="post" action="/admin/users/approve" class="inline">
-              <input type="hidden" name="id" value="{{.ID}}">
-              <button class="btn primary" type="submit">批准</button>
-            </form>
-          </td>
-        </tr>
-        {{end}}
-        </tbody>
-      </table>
-      {{else}}
-      <p class="hint">暂无待审批用户。</p>
+{{template "admin-head" .}}
+      <h1 class="item-title">用户审批</h1>
+      {{if not .AdminHasPass}}
+      <div class="banner warn" role="status">远程管理员尚未设密码，请先在 <a class="surl" href="/admin/password">管理员密码</a> 页设置。</div>
       {{end}}
-    </section>
-    <section class="share admin-panel">
-      <div class="stitle">已批准</div>
-      {{if .ActiveUsers}}
-      <table class="tbl">
-        <thead><tr><th>用户名</th><th>批准时间</th><th></th></tr></thead>
-        <tbody>
-        {{range .ActiveUsers}}
-        <tr>
-          <td>{{.Username}}</td>
-          <td>{{.ApprovedAt}}</td>
-          <td>
-            <form method="post" action="/admin/users/disable" class="inline">
-              <input type="hidden" name="id" value="{{.ID}}">
-              <button class="btn" type="submit">停用</button>
-            </form>
-          </td>
-        </tr>
+
+      <section class="share auth-card">
+        <div class="stitle">待审批</div>
+        {{if .Pending}}
+        <table class="user-table">
+          <thead><tr><th>用户名</th><th>注册时间</th><th></th></tr></thead>
+          <tbody>
+          {{range .Pending}}
+          <tr>
+            <td><span class="user-name">{{.Username}}</span></td>
+            <td><span class="user-time">{{.CreatedAt}}</span></td>
+            <td class="actions">
+              <form method="post" action="/admin/users/approve">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <button class="btn primary" type="submit">批准</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+          </tbody>
+        </table>
+        {{else}}
+        <p class="hint">暂无待审批用户。</p>
         {{end}}
-        </tbody>
-      </table>
-      {{else}}
-      <p class="hint">尚无已批准注册用户。</p>
-      {{end}}
-    </section>
-  </main>
-</body>
-</html>
+      </section>
+
+      <section class="share auth-card">
+        <div class="stitle">已批准</div>
+        {{if .ActiveUsers}}
+        <table class="user-table">
+          <thead><tr><th>用户名</th><th>批准时间</th><th></th></tr></thead>
+          <tbody>
+          {{range .ActiveUsers}}
+          <tr>
+            <td><span class="user-name">{{.Username}}</span></td>
+            <td><span class="user-time">{{.ApprovedAt}}</span></td>
+            <td class="actions">
+              <form method="post" action="/admin/users/disable">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <button class="btn" type="submit">停用</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+          </tbody>
+        </table>
+        {{else}}
+        <p class="hint">尚无已批准注册用户。</p>
+        {{end}}
+      </section>
+{{template "admin-foot" .}}

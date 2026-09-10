@@ -33,22 +33,72 @@ func (s *Server) legacyAdminRedirect(target string) http.HandlerFunc {
 	}
 }
 
+func (s *Server) adminShell(r *http.Request, nav, title string) map[string]any {
+	excludeN, _ := s.Store.ExcludeCount()
+	data := map[string]any{
+		"AdminNav":   nav,
+		"AdminTitle": title,
+		"ExcludeN":   excludeN,
+	}
+	mergeView(data, s.manageView(r))
+	s.mergeAuthView(data, r)
+	return data
+}
+
 func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 	n, _ := s.Store.Count()
 	shares, _ := s.Store.ShareCount()
 	ver, _ := s.Store.Meta("version")
-	updated, _ := s.Store.Meta("updated_at")
-	excludeN, _ := s.Store.ExcludeCount()
-	data := map[string]any{
-		"Count":    n,
-		"Shares":   shares,
-		"Version":  ver,
-		"Updated":  updated,
-		"ExcludeN": excludeN,
-	}
-	mergeView(data, s.manageView(r))
-	s.mergeAuthView(data, r)
+	pending, _ := s.Store.ListPendingUsers()
+	active, _ := s.Store.ListActiveUsers()
+	dl, nas := s.sidecarSummaries()
+	data := s.adminShell(r, "dash", "概览")
+	data["Count"] = n
+	data["Shares"] = shares
+	data["Version"] = ver
+	data["PendingN"] = len(pending)
+	data["ActiveN"] = len(active)
+	data["Deeplink"] = dl
+	data["Nas"] = nas
 	s.render(w, "admin.html", data)
+}
+
+func (s *Server) adminCatalog(w http.ResponseWriter, r *http.Request) {
+	n, _ := s.Store.Count()
+	shares, _ := s.Store.ShareCount()
+	ver, _ := s.Store.Meta("version")
+	data := s.adminShell(r, "catalog", "目录")
+	data["Count"] = n
+	data["Shares"] = shares
+	data["Version"] = ver
+	s.render(w, "admin_catalog.html", data)
+}
+
+func (s *Server) adminDeeplink(w http.ResponseWriter, r *http.Request) {
+	dl, _ := s.sidecarSummaries()
+	data := s.adminShell(r, "deeplink", "深链定位")
+	data["AdminEmbed"] = true
+	data["EmbedURL"] = dl.EmbedURL
+	data["SidecarAlive"] = dl.Alive
+	if dl.EmbedURL == "" {
+		data["EmbedHint"] = "未配置深链旁路。请设置 PIANMU_DEEPLINK_URL（及可选 PIANMU_DEEPLINK_PUBLIC_PATH=/_deeplink）。"
+	}
+	s.render(w, "admin_embed.html", data)
+}
+
+func (s *Server) adminNas(w http.ResponseWriter, r *http.Request) {
+	_, nas := s.sidecarSummaries()
+	data := s.adminShell(r, "nas", "NAS 落盘")
+	data["AdminEmbed"] = true
+	data["EmbedURL"] = nas.EmbedURL
+	data["SidecarAlive"] = nas.Alive
+	if nas.EmbedURL != "" {
+		data["NasSettingsURL"] = strings.TrimRight(nas.EmbedURL, "/") + "/settings"
+	}
+	if nas.EmbedURL == "" {
+		data["EmbedHint"] = "未配置 NAS 旁路。请设置 PIANMU_NAS_URL（及可选 PIANMU_NAS_PUBLIC_PATH=/_nas）。"
+	}
+	s.render(w, "admin_embed.html", data)
 }
 
 func (s *Server) adminItem(w http.ResponseWriter, r *http.Request) {

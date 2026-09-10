@@ -405,11 +405,20 @@ func TestRefreshButtonHiddenWhenNotManage(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	body, _ = io.ReadAll(rec.Result().Body)
 	page = string(body)
-	if rec.Code != 200 || !strings.Contains(page, `id="refresh-form"`) || !strings.Contains(page, "保存频率") || !strings.Contains(page, "更新目录") {
-		t.Fatalf("loopback /admin should show refresh, code=%d", rec.Code)
+	if rec.Code != 200 || !strings.Contains(page, `class="admin-nav"`) || !strings.Contains(page, `data-admin-dash`) {
+		t.Fatalf("loopback /admin should show shell dashboard, code=%d", rec.Code)
 	}
-	if strings.Contains(page, `class="btn manage-deeplink"`) {
-		t.Fatal("without PIANMU_DEEPLINK_URL, admin should not show deeplink link")
+	if strings.Contains(page, `id="refresh-form"`) {
+		t.Fatal("dashboard must not host refresh form; that lives on /admin/catalog")
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/catalog", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	page = rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(page, `id="refresh-form"`) || !strings.Contains(page, "保存频率") || !strings.Contains(page, "更新目录") {
+		t.Fatalf("loopback /admin/catalog should show refresh, code=%d", rec.Code)
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/admin", nil)
@@ -529,11 +538,16 @@ func TestRefreshIntervalPageOverridesEnv(t *testing.T) {
 	}
 }
 
-func TestManagePanelShowsDeeplinkWhenAlive(t *testing.T) {
+func TestAdminSidecarEmbedAndDashboard(t *testing.T) {
 	resetDeeplinkProbeForTest()
+	resetSidecarSummariesForTest()
 	t.Cleanup(func() {
 		resetDeeplinkProbeForTest()
+		resetSidecarSummariesForTest()
 		t.Setenv("PIANMU_DEEPLINK_URL", "")
+		t.Setenv("PIANMU_DEEPLINK_PUBLIC_PATH", "")
+		t.Setenv("PIANMU_NAS_URL", "")
+		t.Setenv("PIANMU_NAS_PUBLIC_PATH", "")
 	})
 
 	mux := http.NewServeMux()
@@ -541,10 +555,15 @@ func TestManagePanelShowsDeeplinkWhenAlive(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+	mux.HandleFunc("/api/status", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"total":3,"counts":{"pending":1,"running":0,"ok":1,"error":1}}`))
+	})
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 
 	t.Setenv("PIANMU_DEEPLINK_URL", ts.URL)
+	t.Setenv("PIANMU_DEEPLINK_PUBLIC_PATH", "/_deeplink")
 	_, srv, _ := seedExcludeItem(t)
 	h := srv.Handler()
 
@@ -553,8 +572,26 @@ func TestManagePanelShowsDeeplinkWhenAlive(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	page := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(page, `class="btn manage-deeplink"`) || !strings.Contains(page, ts.URL) {
-		t.Fatalf("LAN /admin should show live deeplink URL, code=%d", rec.Code)
+	if rec.Code != 200 || !strings.Contains(page, "在线") || !strings.Contains(page, "待处理 1") {
+		t.Fatalf("dashboard should summarize deeplink, code=%d body=%s", rec.Code, page)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/deeplink", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	page = rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(page, `src="/_deeplink/"`) {
+		t.Fatalf("deeplink embed should iframe public path, code=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/admin/nas", nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	page = rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(page, "未配置 NAS 旁路") {
+		t.Fatalf("nas embed without URL should show hint, code=%d body=%s", rec.Code, page)
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "http://8.8.8.8/admin", nil)

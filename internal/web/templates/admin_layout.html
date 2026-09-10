@@ -1,0 +1,46 @@
+{{define "admin-nav"}}
+<aside class="admin-nav" aria-label="管理导航">
+  <div class="admin-nav-brand">管理</div>
+  <a class="admin-nav-link{{if eq .AdminNav "dash"}} on{{end}}" href="/admin">概览</a>
+  <a class="admin-nav-link{{if eq .AdminNav "catalog"}} on{{end}}" href="/admin/catalog">目录</a>
+  <a class="admin-nav-link{{if eq .AdminNav "deeplink"}} on{{end}}" href="/admin/deeplink">深链定位</a>
+  <a class="admin-nav-link{{if eq .AdminNav "nas"}} on{{end}}" href="/admin/nas">NAS 落盘</a>
+  <a class="admin-nav-link{{if eq .AdminNav "excludes"}} on{{end}}" href="/admin/excludes">排除列表{{if .ExcludeN}}（{{.ExcludeN}}）{{end}}</a>
+  <a class="admin-nav-link{{if eq .AdminNav "users"}} on{{end}}" href="/admin/users">用户审批</a>
+  <a class="admin-nav-link{{if eq .AdminNav "password"}} on{{end}}" href="/admin/password">管理员密码</a>
+  <a class="admin-nav-link muted" href="/">回首页浏览</a>
+</aside>
+{{end}}
+
+{{define "admin-head"}}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{.AdminTitle}} · 片目管理</title>
+  <meta name="description" content="片目内网管理后台。">
+  {{template "libcss"}}
+  {{template "libjshead"}}
+</head>
+<body class="admin-body">
+  <header class="top admin-top">
+    <div class="top-inner">
+      {{template "topstart"}}
+      <span class="admin-top-label">管理后台</span>
+      {{template "topactions" .}}
+    </div>
+  </header>
+  <div class="admin-shell">
+    {{template "admin-nav" .}}
+    <div class="admin-main{{if .AdminEmbed}} admin-main-embed{{end}}">
+{{end}}
+
+{{define "admin-foot"}}
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  {{template "libjs"}}
+</body>
+</html>
+{{end}}

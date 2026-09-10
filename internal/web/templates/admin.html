@@ -1,90 +1,58 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>目录管理 · 片目</title>
-  <meta name="description" content="内网目录管理：更新索引、排除路径、定位队列。">
-  {{template "libcss"}}
-  {{template "libjshead"}}
-</head>
-<body>
-  <header class="top">
-    <div class="top-inner">
-      {{template "topstart"}}
-      {{template "topactions" .}}
-    </div>
-  </header>
+{{template "admin-head" .}}
+      <div class="banner" id="refresh-banner" hidden></div>
+      <h1 class="item-title">概览</h1>
+      <p class="hint">内网管理后台。目录、深链定位与 NAS 落盘状态汇总；详细操作在左侧进入。</p>
 
-  <main class="wrap">
-    <div class="banner" id="refresh-banner" hidden></div>
-
-    <p class="meta" style="margin-top:1rem">
-      <a class="back" href="/"><span aria-hidden="true">←</span> 回首页</a>
-    </p>
-
-    <h1 class="item-title">目录管理</h1>
-    <p class="hint">仅内网可访问。普通浏览请用首页；这里改更新频率、排除路径，以及打开定位队列。</p>
-
-    <section class="share admin-panel">
-      <div class="stitle">目录状态</div>
-      <div class="manage-rows">
-        <div><span>条目</span><b>{{nf .Count}}</b></div>
-        <div><span>分享</span><b>{{.Shares}}</b></div>
-        <div><span>版本</span><b>{{.Version}}</b></div>
-        <div><span>上次更新</span><b>{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</b></div>
+      <div class="dash-grid" data-admin-dash>
+        <div class="dash-card">
+          <div class="k">条目</div>
+          <div class="v">{{nf .Count}}</div>
+          <div class="s">分享挂载 {{.Shares}} · 版本 {{.Version}}</div>
+        </div>
+        <div class="dash-card">
+          <div class="k">目录更新</div>
+          <div class="v" style="font-size:1.05rem">{{if .Updated}}{{.Updated}}{{else}}尚未更新{{end}}</div>
+          <div class="s">{{if eq .RefreshInterval "off"}}自动更新已关闭{{else}}下次 {{.NextRefresh}} · {{.RefreshEvery}}{{end}}</div>
+        </div>
+        <div class="dash-card{{if .Deeplink.Alive}} ok{{else if .Deeplink.Configured}} err{{end}}">
+          <div class="k">深链定位</div>
+          <div class="v">{{if .Deeplink.Alive}}在线{{else if .Deeplink.Configured}}离线{{else}}未配置{{end}}</div>
+          <div class="s">
+            {{if .Deeplink.Alive}}队列 {{.Deeplink.Total}} · 待处理 {{.Deeplink.Pending}} · 失败 {{.Deeplink.Error}}
+            {{else}}{{.Deeplink.Message}}{{end}}
+          </div>
+        </div>
+        <div class="dash-card{{if .Nas.Alive}}{{if .Nas.LoggedIn}} ok{{else}} warn{{end}}{{else if .Nas.Configured}} err{{end}}">
+          <div class="k">NAS 落盘</div>
+          <div class="v">{{if .Nas.Alive}}在线{{else if .Nas.Configured}}离线{{else}}未配置{{end}}</div>
+          <div class="s">
+            {{if .Nas.Alive}}{{if .Nas.CLIExists}}CLI 已装{{else}}CLI 未装{{end}} · {{if .Nas.LoginMsg}}{{.Nas.LoginMsg}}{{else if .Nas.LoggedIn}}已登录{{else}}未登录{{end}}
+            {{else}}{{.Nas.Message}}{{end}}
+          </div>
+        </div>
+        <div class="dash-card">
+          <div class="k">排除 / 用户</div>
+          <div class="v" style="font-size:1.05rem">排除 {{.ExcludeN}}</div>
+          <div class="s">待审批 {{.PendingN}} · 已批准 {{.ActiveN}}</div>
+        </div>
         {{if .PicksBuiltAt}}
-        <div><span>推荐刷新于</span><b>{{.PicksBuiltAt}}</b></div>
-        {{end}}
-        {{if eq .RefreshInterval "off"}}
-        <div><span>自动更新</span><b>已关闭</b></div>
-        {{else}}
-        <div><span>下次自动</span><b>{{.NextRefresh}}</b></div>
-        <p class="hint">{{.RefreshEvery}} · 凌晨 {{.RefreshHour}} 点</p>
+        <div class="dash-card">
+          <div class="k">首页推荐</div>
+          <div class="v" style="font-size:1.05rem">{{.PicksBuiltAt}}</div>
+          <div class="s">快照生成时间</div>
+        </div>
         {{end}}
       </div>
 
-      <form class="refresh-set" action="/admin/refresh-interval" method="post">
-        <label>
-          频率
-          <select name="interval" aria-label="自动更新频率">
-            <option value="24h"{{if eq .RefreshInterval "24h"}} selected{{end}}>每天</option>
-            <option value="72h"{{if eq .RefreshInterval "72h"}} selected{{end}}>每 3 天</option>
-            <option value="168h"{{if eq .RefreshInterval "168h"}} selected{{end}}>每周</option>
-            <option value="336h"{{if eq .RefreshInterval "336h"}} selected{{end}}>每两周</option>
-            <option value="720h"{{if eq .RefreshInterval "720h"}} selected{{end}}>每月</option>
-            <option value="off"{{if eq .RefreshInterval "off"}} selected{{end}}>永不</option>
-          </select>
-        </label>
-        <button class="btn" type="submit">保存频率</button>
-      </form>
-      <form id="refresh-form" action="/admin/refresh" method="post">
-        <button class="btn primary" id="refresh-btn" type="submit">更新目录</button>
-      </form>
-      {{if .DeeplinkURL}}
-      <a class="btn manage-deeplink" href="{{.DeeplinkURL}}" target="_blank" rel="noreferrer noopener" title="打开定位队列，查看扫描结果">
-        <span>定位队列</span>
-        <b>{{.DeeplinkURL}}</b>
-      </a>
-      {{end}}
-      {{if .NasURL}}
-      <a class="btn manage-deeplink" href="{{.NasURL}}" target="_blank" rel="noreferrer noopener" title="打开 NAS 落盘队列">
-        <span>NAS 落盘</span>
-        <b>{{.NasURL}}</b>
-      </a>
-      {{end}}
-    </section>
-
-    <div class="acts" style="margin-top:1.2rem">
-      <a class="btn" href="/admin/excludes">排除列表{{if .ExcludeN}}（{{.ExcludeN}}）{{end}}</a>
-      <a class="btn" href="/admin/users">用户审批</a>
-      <a class="btn" href="/admin/password">管理员密码</a>
-      <a class="btn" href="/">回首页浏览</a>
-    </div>
-    <p class="hint">条目上的排除、手工 folder_id、帮我定位：打开用户条目后改地址为 <code>/admin/item?id=…</code>。</p>
-  </main>
-
-  <div id="toast" role="status" aria-live="polite"></div>
-  {{template "libjs"}}
-</body>
-</html>
+      <section class="share admin-panel">
+        <div class="stitle">快捷入口</div>
+        <div class="dash-actions">
+          <a class="btn primary" href="/admin/catalog">更新目录</a>
+          <a class="btn" href="/admin/deeplink">深链队列</a>
+          <a class="btn" href="/admin/nas">NAS 落盘</a>
+          <a class="btn" href="/admin/excludes">排除列表</a>
+          <a class="btn" href="/admin/users">用户审批</a>
+        </div>
+        <p class="hint">条目页可改 folder_id、帮我定位、下载到 NAS；管理向排除仍可用 <code>/admin/item?id=…</code>。</p>
+      </section>
+{{template "admin-foot" .}}

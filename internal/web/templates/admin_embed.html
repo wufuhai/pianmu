@@ -1,0 +1,15 @@
+{{template "admin-head" .}}
+{{if .EmbedURL}}
+      <div class="admin-iframe-bar">
+        <span>{{if .SidecarAlive}}服务在线{{else}}服务可能离线，仍尝试嵌入{{end}}</span>
+        <a href="{{.EmbedURL}}" target="_blank" rel="noreferrer noopener">新窗口打开</a>
+        {{if .NasSettingsURL}}<a href="{{.NasSettingsURL}}" target="_blank" rel="noreferrer noopener">NAS 设置</a>{{end}}
+      </div>
+      <iframe class="admin-iframe" src="{{.EmbedURL}}" title="{{.AdminTitle}}"></iframe>
+{{else}}
+      <h1 class="item-title">{{.AdminTitle}}</h1>
+      <section class="share admin-panel">
+        <p class="hint">{{.EmbedHint}}</p>
+      </section>
+{{end}}
+{{template "admin-foot" .}}

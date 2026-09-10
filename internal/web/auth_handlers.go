@@ -122,8 +122,7 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 		"ActiveUsers":  active,
 		"AdminHasPass": adminHasPW,
 	}
-	mergeView(data, s.manageView(r))
-	s.mergeAuthView(data, r)
+	mergeView(data, s.adminShell(r, "users", "用户审批"))
 	s.render(w, "admin_users.html", data)
 }
 
@@ -147,8 +146,7 @@ func (s *Server) adminUserDisable(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) adminPasswordPage(w http.ResponseWriter, r *http.Request) {
 	data := map[string]any{"Error": r.URL.Query().Get("err"), "OK": r.URL.Query().Get("ok") != ""}
-	mergeView(data, s.manageView(r))
-	s.mergeAuthView(data, r)
+	mergeView(data, s.adminShell(r, "password", "管理员密码"))
 	s.render(w, "admin_password.html", data)
 }
 

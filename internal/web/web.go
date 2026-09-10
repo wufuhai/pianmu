@@ -155,6 +155,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /", s.home)
 	mux.HandleFunc("GET /item", s.item)
 	mux.HandleFunc("GET /admin", s.requireManage(s.adminHome))
+	mux.HandleFunc("GET /admin/catalog", s.requireManage(s.adminCatalog))
+	mux.HandleFunc("GET /admin/deeplink", s.requireManage(s.adminDeeplink))
+	mux.HandleFunc("GET /admin/nas", s.requireManage(s.adminNas))
 	mux.HandleFunc("GET /admin/excludes", s.requireManage(s.excludes))
 	mux.HandleFunc("GET /admin/item", s.requireManage(s.adminItem))
 	mux.HandleFunc("POST /admin/exclude", s.requireManage(s.excludePost))
@@ -665,7 +668,7 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"started": started})
 		return
 	}
-	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/catalog", http.StatusSeeOther)
 }
 
 func (s *Server) Refresh() error {

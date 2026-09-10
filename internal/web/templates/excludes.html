@@ -1,72 +1,42 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>已排除的路径 · 片目</title>
-  <meta name="description" content="局域网内排除无效分享路径，搜索和浏览不再出现。">
-  {{template "libcss"}}
-  {{template "libjshead"}}
-</head>
-<body>
-  <header class="top">
-    <div class="top-inner">
-      {{template "topstart"}}
-      <form class="search" action="/" method="get">
-        <div class="search-field">
-          {{template "searchicon"}}
-          <input type="search" name="q" placeholder="搜片名">
-          <button class="clear-btn" type="button" aria-label="清空">&times;</button>
-        </div>
-      </form>
-      {{template "topactions" .}}
-    </div>
-  </header>
+{{template "admin-head" .}}
+      <h1 class="item-title">已排除的路径</h1>
+      <p class="hint">这些是社区索引的<strong>目录相对路径前缀</strong>，不是分享 URL。前缀下的条目不会再出现在搜索、浏览和高分推荐里。撤销或改路径只影响本机目录显示，不会改阿里云分享。</p>
 
-  <main class="wrap">
-    <p class="meta" style="margin-top:1rem">
-      <a class="back" href="/admin"><span aria-hidden="true">←</span> 目录管理</a>
-    </p>
-    <h1 class="item-title">已排除的路径</h1>
-    <p class="hint">这些是社区索引的<strong>目录相对路径前缀</strong>，不是分享 URL。前缀下的条目不会再出现在搜索、浏览和高分推荐里。撤销或改路径只影响本机目录显示，不会改阿里云分享。只在内网可改。</p>
-
-    {{if .Excludes}}
-    <ul class="exclude-list">
-      {{range .Excludes}}
-      <li class="exclude">
-        <div class="stitle">{{if .Note}}{{.Note}}{{else}}排除{{end}}</div>
-        <div class="pref">{{.PathPrefix}}</div>
-        <div class="meta">{{.CreatedAt}}{{if .ShareID}} · 分享 {{.ShareID}}{{end}}</div>
-        {{if .ShareURL}}<div class="surl">对照分享 {{.ShareURL}}</div>{{end}}
-        <div class="acts">
-          <button type="button" class="btn" data-exclude-edit data-id="{{.ID}}" data-prefix="{{.PathPrefix}}" data-share="{{.ShareURL}}">修改路径</button>
-          <form action="/admin/exclude" method="post">
-            <input type="hidden" name="action" value="undo">
-            <input type="hidden" name="id" value="{{.ID}}">
-            <button class="btn" type="submit">撤销排除</button>
-          </form>
-        </div>
-        <noscript>
-          <form class="exclude-form" action="/admin/exclude" method="post">
-            <input type="hidden" name="action" value="update">
-            <input type="hidden" name="id" value="{{.ID}}">
-            <label>要排除的目录路径
-              <input type="text" name="path_prefix" value="{{.PathPrefix}}" required autocomplete="off" spellcheck="false">
-            </label>
-            <button class="btn" type="submit">保存路径</button>
-          </form>
-        </noscript>
-      </li>
+      {{if .Excludes}}
+      <ul class="exclude-list">
+        {{range .Excludes}}
+        <li class="exclude">
+          <div class="stitle">{{if .Note}}{{.Note}}{{else}}排除{{end}}</div>
+          <div class="pref">{{.PathPrefix}}</div>
+          <div class="meta">{{.CreatedAt}}{{if .ShareID}} · 分享 {{.ShareID}}{{end}}</div>
+          {{if .ShareURL}}<div class="surl">对照分享 {{.ShareURL}}</div>{{end}}
+          <div class="acts">
+            <button type="button" class="btn" data-exclude-edit data-id="{{.ID}}" data-prefix="{{.PathPrefix}}" data-share="{{.ShareURL}}">修改路径</button>
+            <form action="/admin/exclude" method="post">
+              <input type="hidden" name="action" value="undo">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn" type="submit">撤销排除</button>
+            </form>
+          </div>
+          <noscript>
+            <form class="exclude-form" action="/admin/exclude" method="post">
+              <input type="hidden" name="action" value="update">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <label>要排除的目录路径
+                <input type="text" name="path_prefix" value="{{.PathPrefix}}" required autocomplete="off" spellcheck="false">
+              </label>
+              <button class="btn" type="submit">保存路径</button>
+            </form>
+          </noscript>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <div class="empty">
+        <h3>还没有排除任何路径</h3>
+        <p>打开管理版条目，用「排除这个文件夹」即可。</p>
+      </div>
       {{end}}
-    </ul>
-    {{else}}
-    <div class="empty">
-      <h3>还没有排除任何路径</h3>
-      <p>打开管理版条目，用「排除这个文件夹」即可。</p>
-      <div class="row"><a class="chip" href="/admin">回目录管理</a></div>
-    </div>
-    {{end}}
-  </main>
 
   <dialog id="exclude-edit-dialog" class="exclude-dlg">
     <form method="post" action="/admin/exclude">
@@ -86,8 +56,4 @@
       </div>
     </form>
   </dialog>
-
-  <div id="toast" role="status" aria-live="polite"></div>
-  {{template "libjs"}}
-</body>
-</html>
+{{template "admin-foot" .}}

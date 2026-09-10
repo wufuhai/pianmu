@@ -462,7 +462,7 @@ func (s *Server) refreshIntervalPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("refresh interval saved %s (next auto uses new interval)", formatInterval(d))
-	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/catalog", http.StatusSeeOther)
 }
 
 func initRefreshEnv() (time.Duration, int) {

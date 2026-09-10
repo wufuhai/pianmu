@@ -31,8 +31,7 @@ func (s *Server) excludes(w http.ResponseWriter, r *http.Request) {
 		"Excludes":   views,
 		"CanExclude": true,
 	}
-	mergeView(data, s.manageView(r))
-	s.mergeAuthView(data, r)
+	mergeView(data, s.adminShell(r, "excludes", "排除列表"))
 	s.render(w, "excludes.html", data)
 }
 
