@@ -2,23 +2,49 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>注册 · 片目</title>
   {{template "libcss"}}
+  {{template "libjshead"}}
 </head>
 <body>
-  <header class="top"><div class="top-inner">{{template "topstart"}}{{template "topactions" .}}</div></header>
-  <main class="wrap" style="max-width:420px">
-    <h1 class="item-title">注册</h1>
-    {{if .OK}}<p class="hint" style="color:#0a7">已提交，请等待管理员审批。</p>{{end}}
-    {{if .Error}}<p class="hint" style="color:#c00">{{.Error}}</p>{{end}}
-    <form method="post" action="/register">
-      <label>用户名<input name="username" required minlength="3" maxlength="32" autocomplete="username"></label>
-      <label>密码<input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-      <label>确认密码<input type="password" name="password2" required minlength="8" autocomplete="new-password"></label>
-      <p><button class="btn primary" type="submit">提交注册</button> <a class="btn" href="/login">已有账号</a></p>
-    </form>
-    <p class="hint">审批通过后可：改深链、定位文件夹、下载到 NAS。不能进管理页或排除目录。</p>
+  <header class="top">
+    <div class="top-inner">
+      {{template "topstart"}}
+      {{template "topactions" .}}
+    </div>
+  </header>
+
+  <main class="wrap auth-wrap">
+    <h1 class="item-title" style="margin-top:1.2rem">注册</h1>
+
+    {{if .OK}}<div class="banner ok" role="status">已提交，请等待管理员审批</div>{{end}}
+    {{if .Error}}<div class="banner err" role="alert">{{.Error}}</div>{{end}}
+
+    <section class="share auth-card">
+      <div class="stitle">新用户</div>
+      <p class="hint auth-lead">审批通过后可改深链、定位文件夹、下载到 NAS；不能进管理页或排除目录。</p>
+      <form class="auth-form" method="post" action="/register">
+        <label class="auth-field">
+          <span class="auth-label">用户名</span>
+          <input name="username" required minlength="3" maxlength="32" autocomplete="username" placeholder="3–32 位，字母数字 _ -">
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">密码</span>
+          <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="至少 8 位">
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">确认密码</span>
+          <input type="password" name="password2" required minlength="8" autocomplete="new-password" placeholder="再输入一次">
+        </label>
+        <div class="acts">
+          <button class="btn primary" type="submit">提交注册</button>
+          <a class="btn" href="/login">已有账号</a>
+        </div>
+      </form>
+    </section>
   </main>
+
+  {{template "libjs"}}
 </body>
 </html>

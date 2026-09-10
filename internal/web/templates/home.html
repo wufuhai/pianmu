@@ -25,7 +25,7 @@
 {{define "topactions"}}
 <div class="top-actions">
   {{if .AuthUser}}
-  <span class="auth-user muted" title="{{.AuthRole}}">{{.AuthUser}}</span>
+  <span class="auth-chip" title="{{.AuthRole}}">{{.AuthUser}}</span>
   <form class="inline-logout" method="post" action="/logout"><button class="btn" type="submit">退出</button></form>
   {{else if .ShowAuthLinks}}
   <a class="btn" href="/login">登录</a>

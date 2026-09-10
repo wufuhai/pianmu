@@ -32,9 +32,13 @@ PIANMU_NAS_PAN_DIR=/新影视资源库小能储存文件夹
 
 二进制与队列：`.../aliyunpan-sync/pianmu-nas/`。`bash serve.sh` 即可。`影视资源` 是 root 所有：普通用户落到 `pianmu-nas/downloads`；`sudo bash serve.sh` 才写入片库。
 
+开机自启（root crontab + 每 5 分钟探活）：在 NAS 上执行一次  
+`sudo bash install-autostart.sh`  
+（脚本在本目录；会去掉普通用户冲突的 `@reboot`）。
+
 单条转存走 Web API。配置里 `webapiToken.accessToken` 必须非空（官方 `login` 要授权 + 扫码两次）。只有 OpenAPI token 时队列会失败，不会 FileCopy。
 
-面板：`http://10.0.0.100:8789`。用户 crontab `@reboot` 已加。
+面板：`http://10.0.0.100:8789`（或 `/_nas/`）。
 
 ## 落盘之后怎么看
 

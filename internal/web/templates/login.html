@@ -2,21 +2,44 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>登录 · 片目</title>
   {{template "libcss"}}
+  {{template "libjshead"}}
 </head>
 <body>
-  <header class="top"><div class="top-inner">{{template "topstart"}}{{template "topactions" .}}</div></header>
-  <main class="wrap" style="max-width:420px">
-    <h1 class="item-title">登录</h1>
-    {{if .Error}}<p class="hint" style="color:#c00">{{.Error}}</p>{{end}}
-    <form method="post" action="/login">
-      <label>用户名<input name="username" required autocomplete="username"></label>
-      <label>密码<input type="password" name="password" required autocomplete="current-password"></label>
-      <p><button class="btn primary" type="submit">登录</button> <a class="btn" href="/register">注册</a></p>
-    </form>
-    <p class="hint">内网访问无需登录，自动拥有管理权限。</p>
+  <header class="top">
+    <div class="top-inner">
+      {{template "topstart"}}
+      {{template "topactions" .}}
+    </div>
+  </header>
+
+  <main class="wrap auth-wrap">
+    <h1 class="item-title" style="margin-top:1.2rem">登录</h1>
+
+    {{if .Error}}<div class="banner err" role="alert">{{.Error}}</div>{{end}}
+
+    <section class="share auth-card">
+      <div class="stitle">账号</div>
+      <form class="auth-form" method="post" action="/login">
+        <label class="auth-field">
+          <span class="auth-label">用户名</span>
+          <input name="username" required autocomplete="username" placeholder="admin 或已批准的用户名">
+        </label>
+        <label class="auth-field">
+          <span class="auth-label">密码</span>
+          <input type="password" name="password" required autocomplete="current-password" placeholder="请输入密码">
+        </label>
+        <div class="acts">
+          <button class="btn primary" type="submit">登录</button>
+          <a class="btn" href="/register">注册新账号</a>
+        </div>
+      </form>
+      <p class="hint auth-foot">内网访问无需登录，自动拥有管理权限。</p>
+    </section>
   </main>
+
+  {{template "libjs"}}
 </body>
 </html>
