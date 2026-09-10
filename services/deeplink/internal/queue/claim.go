@@ -2,8 +2,47 @@ package queue
 
 import "database/sql"
 
+// ClaimPath claims a pending job by path (for immediate scan-item).
+func (q *DB) ClaimPath(path string) (Job, bool, error) {
+	var j Job
+	err := q.db.QueryRow(`
+SELECT id, path, COALESCE(item_id,0), COALESCE(title,''), COALESCE(source,''),
+ COALESCE(mount_path,''), COALESCE(driver,''), COALESCE(share_id,''), COALESCE(share_pwd,''),
+ COALESCE(root_folder_id,''), COALESCE(rel_path,''), priority, status,
+ COALESCE(folder_id,''), COALESCE(error_code,''), COALESCE(error_detail,''),
+ created_at, updated_at, COALESCE(run_id,0)
+FROM scan_jobs WHERE path=? AND status='pending'`, path).Scan(
+		&j.ID, &j.Path, &j.ItemID, &j.Title, &j.Source,
+		&j.MountPath, &j.Driver, &j.ShareID, &j.SharePwd,
+		&j.RootFolderID, &j.RelPath, &j.Priority, &j.Status,
+		&j.FolderID, &j.ErrorCode, &j.ErrorDetail,
+		&j.CreatedAt, &j.UpdatedAt, &j.RunID)
+	if err == sql.ErrNoRows {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
+	now := nowLocal()
+	res, err := q.db.Exec(`
+UPDATE scan_jobs SET status='running', locked_at=?, attempts=attempts+1, updated_at=?
+WHERE id=? AND status='pending'`, now, now, j.ID)
+	if err != nil {
+		return Job{}, false, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return Job{}, false, nil
+	}
+	j.Status = "running"
+	if j.RunID > 0 {
+		_ = q.SetRunStatus(j.RunID, "running")
+	}
+	return j, true, nil
+}
+
 // ClaimNext picks the next pending job that is allowed to run.
-// Prefers jobs belonging to an active scan_run; skips paused runs.
+// Order: priority ASC (hot first). Skips paused runs.
 func (q *DB) ClaimNext() (Job, bool, error) {
 	rows, err := q.db.Query(`
 SELECT j.id, j.path, COALESCE(j.item_id,0), COALESCE(j.title,''), COALESCE(j.source,''),
@@ -15,7 +54,7 @@ FROM scan_jobs j
 LEFT JOIN scan_runs r ON j.run_id = r.id
 WHERE j.status = 'pending'
   AND (j.run_id IS NULL OR r.status IN ('pending','running'))
-ORDER BY CASE WHEN j.run_id IS NOT NULL THEN 0 ELSE 1 END, j.priority ASC, j.id ASC
+ORDER BY j.priority ASC, j.id ASC
 LIMIT 8`)
 	if err != nil {
 		return Job{}, false, err

@@ -21,12 +21,14 @@ import (
 	"pianmu-deeplink/internal/pathx"
 	"pianmu-deeplink/internal/pianmudb"
 	"pianmu-deeplink/internal/queue"
+	"pianmu-deeplink/internal/worker"
 )
 
 // Server is a small LAN dashboard for queue progress.
 type Server struct {
 	Queue   *queue.DB
 	Pianmu  *pianmudb.DB // may be nil if only viewing queue
+	Worker  *worker.Runner
 	DataDir string
 	Public  bool // PIANMU_DEEPLINK_PUBLIC=1：关掉入队等写操作
 
@@ -189,10 +191,34 @@ func (s *Server) scanItemPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	res, err := flow.EnqueueItem(s.Pianmu, s.Queue, it)
+	if res.OK && s.Worker != nil && (res.Status == "inserted" || res.Status == "bumped") {
+		fid, st, rerr := s.Worker.RunNow(res.Path)
+		if rerr != nil {
+			res.OK = false
+			res.Status = "error"
+			res.Message = "定位失败：" + rerr.Error()
+			err = rerr
+		} else if st == "ok" {
+			res.Status = "ok"
+			res.FolderID = fid
+			res.Message = "已定位并写入精确位置"
+			err = nil
+		} else if st == "not_pending" {
+			// 可能被后台 worker 抢先处理完
+			if fid, ok, gerr := s.Pianmu.GetDeepLink(res.Path); gerr == nil && ok {
+				res.Status = "ok"
+				res.FolderID = fid
+				res.Message = "已定位并写入精确位置"
+				err = nil
+			} else {
+				res.Message = "已加入队列，后台正在处理"
+			}
+		}
+	}
 	status := http.StatusOK
 	if err != nil && !res.OK {
 		switch res.Status {
-		case "invalid", "no_share", "bad_driver", "skipped_root":
+		case "invalid", "no_share", "bad_driver", "skipped_root", "error":
 			status = http.StatusBadRequest
 		default:
 			if res.Status == "" {

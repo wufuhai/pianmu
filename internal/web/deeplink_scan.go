@@ -164,7 +164,7 @@ func postDeeplinkScanItem(base string, it store.Item) (message string, status in
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Requested-With", "fetch")
-	client := &http.Client{Timeout: 25 * time.Second}
+	client := &http.Client{Timeout: 90 * time.Second}
 	res, err := client.Do(req)
 	if err != nil {
 		return "", 0, false, err
@@ -172,10 +172,11 @@ func postDeeplinkScanItem(base string, it store.Item) (message string, status in
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	var parsed struct {
-		OK      bool   `json:"ok"`
-		Error   string `json:"error"`
-		Message string `json:"message"`
-		Status  string `json:"status"`
+		OK       bool   `json:"ok"`
+		Error    string `json:"error"`
+		Message  string `json:"message"`
+		Status   string `json:"status"`
+		FolderID string `json:"folder_id"`
 	}
 	_ = json.Unmarshal(data, &parsed)
 	msg := parsed.Message
@@ -188,7 +189,7 @@ func postDeeplinkScanItem(base string, it store.Item) (message string, status in
 	if msg == "" {
 		msg = fmt.Sprintf("扫描服务返回 %d", res.StatusCode)
 	}
-	already = parsed.Status == "already" || parsed.Status == "bumped" || parsed.Status == "have_dl"
+	already = parsed.Status == "already" || parsed.Status == "bumped" || parsed.Status == "have_dl" || parsed.Status == "ok"
 	return msg, res.StatusCode, already, nil
 }
 

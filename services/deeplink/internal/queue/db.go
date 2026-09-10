@@ -115,7 +115,7 @@ type Job struct {
 	RunID        int64
 }
 
-const PriorityHot = 5
+const PriorityHot = 1 // 条目页「帮我定位」：高于 folder 批量扫
 const PriorityInterest = 8
 const PriorityP0 = 10
 
@@ -171,6 +171,30 @@ func (q *DB) HasPath(path string) (bool, error) {
 	var n int
 	err := q.db.QueryRow(`SELECT COUNT(*) FROM scan_jobs WHERE path = ?`, path).Scan(&n)
 	return n > 0, err
+}
+
+// GetByPath returns the job for path, if any.
+func (q *DB) GetByPath(path string) (Job, bool, error) {
+	var j Job
+	err := q.db.QueryRow(`
+SELECT id, path, COALESCE(item_id,0), COALESCE(title,''), COALESCE(source,''),
+ COALESCE(mount_path,''), COALESCE(driver,''), COALESCE(share_id,''), COALESCE(share_pwd,''),
+ COALESCE(root_folder_id,''), COALESCE(rel_path,''), priority, status,
+ COALESCE(folder_id,''), COALESCE(error_code,''), COALESCE(error_detail,''),
+ created_at, updated_at, COALESCE(run_id,0)
+FROM scan_jobs WHERE path=?`, path).Scan(
+		&j.ID, &j.Path, &j.ItemID, &j.Title, &j.Source,
+		&j.MountPath, &j.Driver, &j.ShareID, &j.SharePwd,
+		&j.RootFolderID, &j.RelPath, &j.Priority, &j.Status,
+		&j.FolderID, &j.ErrorCode, &j.ErrorDetail,
+		&j.CreatedAt, &j.UpdatedAt, &j.RunID)
+	if err == sql.ErrNoRows {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, err
+	}
+	return j, true, nil
 }
 
 // BumpHot raises an existing pending/error job to hot priority and requeues it.

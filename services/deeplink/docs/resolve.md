@@ -11,10 +11,9 @@
 片目浏览器
   → POST :8787/deeplink-scan  (form: id=<item_id>)
   → pianmu 服务端 POST :8788/api/scan-item  {item_id, path, title, source}
-  → deeplink 入队 (priority=hot)
-  → worker 定时 ClaimNext → 解析 folder_id → 写 pianmu.deep_links
+  → deeplink 入队 (priority=hot) → **当场 RunNow 解析** → 写 pianmu.deep_links
+  （批量 folder 扫仍走后台 worker，约 12s 间隔限速）
 ```
-
 deeplink 面板上「粘贴分享文件夹 URL」仍可整挂载扫，那是运维旁路，**片目产品路径不走这条**。
 
 ---

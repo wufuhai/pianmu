@@ -433,7 +433,9 @@ func runServe(args []string) int {
 	}
 	stopWorker := make(chan struct{})
 	defer close(stopWorker)
-	go (&worker.Runner{Queue: qdb, Pianmu: pdb, Interval: jobEvery}).Start(stopWorker)
+	wk := &worker.Runner{Queue: qdb, Pianmu: pdb, Interval: jobEvery}
+	go wk.Start(stopWorker)
+	srv.Worker = wk
 	log.Printf("deeplink serve on http://%s (public=%v pianmu=%v interval=%s)", *addr, web.PublicMode(), pdb != nil, jobEvery)
 	if err := http.ListenAndServe(*addr, srv.Handler()); err != nil {
 		fmt.Fprintln(os.Stderr, err)

@@ -61,7 +61,7 @@ func EnqueueItem(pdb *pianmudb.DB, qdb *queue.DB, it pianmudb.Item) (ItemScanRes
 		out.OK = true
 		if bumped {
 			out.Status = "bumped"
-			out.Message = "已在队列中，已提到优先并重新排队"
+			out.Message = "已提到优先，立即定位"
 		} else {
 			out.Status = "already"
 			out.Message = "已在队列中（正在处理或已完成）"
@@ -77,7 +77,7 @@ func EnqueueItem(pdb *pianmudb.DB, qdb *queue.DB, it pianmudb.Item) (ItemScanRes
 	case st.Inserted > 0:
 		out.OK = true
 		out.Status = "inserted"
-		out.Message = "已加入定位队列，后台会尽快扫描"
+		out.Message = "已入队，立即定位"
 	case st.AutoRoot > 0:
 		fid, _, _ := pdb.GetDeepLink(out.Path)
 		out.OK = true

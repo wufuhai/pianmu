@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"pianmu-deeplink/internal/aliyunshare"
@@ -18,6 +19,9 @@ type Runner struct {
 	Client   *aliyunshare.Client
 	Interval time.Duration
 	Log      *log.Logger
+
+	mu   sync.Mutex
+	kick chan struct{}
 }
 
 func (r *Runner) logf(format string, args ...any) {
@@ -28,6 +32,65 @@ func (r *Runner) logf(format string, args ...any) {
 	}
 }
 
+func (r *Runner) ensureKick() {
+	if r.kick == nil {
+		r.kick = make(chan struct{}, 1)
+	}
+}
+
+// Kick wakes the idle worker loop early (non-blocking).
+func (r *Runner) Kick() {
+	r.ensureKick()
+	select {
+	case r.kick <- struct{}{}:
+	default:
+	}
+}
+
+// RunNow claims and processes one pending path immediately (used by scan-item).
+func (r *Runner) RunNow(path string) (folderID string, status string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Client == nil {
+		r.Client = aliyunshare.New(800 * time.Millisecond)
+	}
+	job, ok, err := r.Queue.ClaimPath(path)
+	if err != nil {
+		return "", "", err
+	}
+	if !ok {
+		return "", "not_pending", nil
+	}
+	r.process(job)
+	got, ok, err := r.Queue.GetByPath(path)
+	if err != nil {
+		return "", "done", err
+	}
+	if !ok {
+		return "", "done", nil
+	}
+	if got.Status == "ok" {
+		return got.FolderID, "ok", nil
+	}
+	if got.Status == "error" {
+		return "", "error", errors.New(failMsg(got))
+	}
+	return "", got.Status, nil
+}
+
+func failMsg(j queue.Job) string {
+	if j.ErrorDetail != "" {
+		if j.ErrorCode != "" {
+			return j.ErrorCode + ": " + j.ErrorDetail
+		}
+		return j.ErrorDetail
+	}
+	if j.ErrorCode != "" {
+		return j.ErrorCode
+	}
+	return "定位失败"
+}
+
 // Start loops until stop is closed.
 func (r *Runner) Start(stop <-chan struct{}) {
 	if r.Interval <= 0 {
@@ -36,6 +99,7 @@ func (r *Runner) Start(stop <-chan struct{}) {
 	if r.Client == nil {
 		r.Client = aliyunshare.New(800 * time.Millisecond)
 	}
+	r.ensureKick()
 	r.logf("worker started interval=%s", r.Interval)
 	for {
 		select {
@@ -44,26 +108,43 @@ func (r *Runner) Start(stop <-chan struct{}) {
 			return
 		default:
 		}
+
+		r.mu.Lock()
 		job, ok, err := r.Queue.ClaimNext()
 		if err != nil {
+			r.mu.Unlock()
 			r.logf("claim: %v", err)
-			time.Sleep(r.Interval)
+			r.wait(stop, r.Interval)
 			continue
 		}
 		if !ok {
-			select {
-			case <-stop:
-				return
-			case <-time.After(r.Interval):
-			}
+			r.mu.Unlock()
+			r.wait(stop, r.Interval)
 			continue
 		}
+		hot := job.Priority <= queue.PriorityHot
 		r.process(job)
-		select {
-		case <-stop:
-			return
-		case <-time.After(r.Interval):
+		r.mu.Unlock()
+
+		// 热任务不强制长间隔；批量扫仍限速。
+		pause := r.Interval
+		if hot {
+			pause = 500 * time.Millisecond
 		}
+		r.wait(stop, pause)
+	}
+}
+
+func (r *Runner) wait(stop <-chan struct{}, d time.Duration) {
+	if d <= 0 {
+		d = time.Second
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-stop:
+	case <-t.C:
+	case <-r.kick:
 	}
 }
 

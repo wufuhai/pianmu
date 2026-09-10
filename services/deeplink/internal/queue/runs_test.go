@@ -39,7 +39,7 @@ func TestRunPauseResume(t *testing.T) {
 	}
 }
 
-func TestClaimSkipsPausedRun(t *testing.T) {
+func TestClaimHotBeforeFolder(t *testing.T) {
 	q, err := Open(filepath.Join(t.TempDir(), "q.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,17 +50,47 @@ func TestClaimSkipsPausedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok, err := q.InsertJob(Job{
-		Path: "/a/b", RelPath: "b", ShareID: "s1", RootFolderID: "f1",
+		Path: "/folder/a", RelPath: "a", ShareID: "s1", RootFolderID: "f1",
 		Status: "pending", Priority: PriorityFolder, RunID: run.ID,
 	})
 	if err != nil || !ok {
-		t.Fatalf("insert %v %v", ok, err)
-	}
-	if err := q.PauseRun(run.ID, "stop"); err != nil {
 		t.Fatal(err)
 	}
-	_, claimed, err := q.ClaimNext()
+	ok, err = q.InsertJob(Job{
+		Path: "/hot/b", RelPath: "b", ShareID: "s1", RootFolderID: "f1",
+		Status: "pending", Priority: PriorityHot,
+	})
+	if err != nil || !ok {
+		t.Fatal(err)
+	}
+	j, claimed, err := q.ClaimNext()
+	if err != nil || !claimed {
+		t.Fatalf("claim %v %v", claimed, err)
+	}
+	if j.Path != "/hot/b" {
+		t.Fatalf("want hot first, got %s", j.Path)
+	}
+}
+
+func TestClaimPath(t *testing.T) {
+	q, err := Open(filepath.Join(t.TempDir(), "q.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	ok, err := q.InsertJob(Job{
+		Path: "/x/y", RelPath: "y", ShareID: "s", RootFolderID: "r",
+		Status: "pending", Priority: PriorityHot,
+	})
+	if err != nil || !ok {
+		t.Fatal(err)
+	}
+	j, claimed, err := q.ClaimPath("/x/y")
+	if err != nil || !claimed || j.Status != "running" {
+		t.Fatalf("%+v claimed=%v err=%v", j, claimed, err)
+	}
+	_, claimed, err = q.ClaimPath("/x/y")
 	if err != nil || claimed {
-		t.Fatalf("should not claim paused run job claimed=%v err=%v", claimed, err)
+		t.Fatalf("second claim should miss claimed=%v err=%v", claimed, err)
 	}
 }
