@@ -97,6 +97,41 @@ func TestNasFetchRejectsEmptyRel(t *testing.T) {
 	}
 }
 
+func TestPublicHidesNasEvenFromLoopback(t *testing.T) {
+	resetNasProbeForTest()
+	t.Cleanup(func() {
+		resetNasProbeForTest()
+		t.Setenv("PIANMU_NAS_URL", "")
+	})
+	t.Setenv("PIANMU_NAS_URL", "http://127.0.0.1:9")
+
+	_, srv, id := seedExcludeItem(t)
+	srv.Public = true
+	h := srv.Handler()
+
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/item?id="+strconv.FormatInt(id, 10), nil)
+	req.RemoteAddr = "127.0.0.1:9"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("item code=%d", rec.Code)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, `id="req-nas"`) || strings.Contains(body, "下载到 NAS") {
+		t.Fatal("public mode must not offer NAS, even when the URL is set and the peer is loopback")
+	}
+
+	post := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8787/nas-fetch", strings.NewReader("id="+strconv.FormatInt(id, 10)))
+	post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	post.Header.Set("Origin", "http://127.0.0.1:8787")
+	post.RemoteAddr = "127.0.0.1:9"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, post)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("nas post code=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestItemHidesNasWithoutEnv(t *testing.T) {
 	t.Setenv("PIANMU_NAS_URL", "")
 	_, srv, id := seedExcludeItem(t)

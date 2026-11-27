@@ -32,6 +32,9 @@ func (s *Server) isLANAdmin(r *http.Request) bool {
 	return !s.Public && privateSource(r)
 }
 
+// Public 是公网搜索站。前面的 Nginx 把请求转到本机，RemoteAddr 也是回环，
+// 不能据此当成内网管理员。公开模式只保留搜索、翻目录和官方分享链接；
+// 深链定位与 NAS 落盘在公网没有旁路，一律关闭。
 func (s *Server) canManage(r *http.Request) bool {
 	if s.Public {
 		return false
