@@ -1,7 +1,7 @@
 {{define "cards"}}
 <div class="grid">
 {{range .Items}}
-  <a class="card" href="{{itemURL .ID $.Q.Cat $.Q.Dir $.Q.Src $.Q.Min $.Q.Qual $.Q.Q $.Q.Page}}" title="{{.Title}}">
+  <a class="card" href="{{itemURL .ID $.Q.Cat $.Q.Dir $.Q.Src $.Q.Min $.Q.Qual $.Q.Q $.Q.Year $.Q.Sort $.Q.Page}}" title="{{.Title}}">
     <div class="poster" style="--h:{{catAccent .Title}}">
       <span class="ph" data-fallback="{{posterPH .Category}}"{{if .Poster}} data-poster="{{.Poster}}"{{else}} data-ph="1"{{end}} aria-hidden="true">
         <span class="ph-reel"></span>

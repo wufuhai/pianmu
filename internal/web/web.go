@@ -109,6 +109,8 @@ func New(st *store.Store, fetcher *index.Fetcher, dataDir string) (*Server, erro
 		"sourceLabel":   store.SourceLabel,
 		"quality":       store.QualityFromPath,
 		"qualityLabel":  store.QualityLabel,
+		"yearLabel":     store.YearLabel,
+		"sortLabel":     store.SortLabel,
 		"categoryLabel": store.CategoryLabel,
 		"browseURL":     browseURL,
 		"itemURL":       itemURL,
@@ -214,6 +216,8 @@ type query struct {
 	Src  string
 	Min  string
 	Qual string
+	Year string
+	Sort string
 	Page int
 }
 
@@ -225,6 +229,8 @@ func parseQuery(r *http.Request) query {
 		Src:  strings.TrimSpace(r.URL.Query().Get("src")),
 		Min:  strings.TrimSpace(r.URL.Query().Get("min")),
 		Qual: strings.TrimSpace(r.URL.Query().Get("qual")),
+		Year: store.NormalizeYear(r.URL.Query().Get("year")),
+		Sort: store.NormalizeSort(r.URL.Query().Get("sort")),
 	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	if page < 1 {
@@ -245,7 +251,7 @@ func parseQuery(r *http.Request) query {
 
 func (qq query) searching() bool { return qq.Q != "" }
 func (qq query) browsing() bool {
-	return qq.Q == "" && (qq.Cat != "" || qq.Dir != "" || qq.Qual != "")
+	return qq.Q == "" && (qq.Cat != "" || qq.Dir != "" || qq.Qual != "" || qq.Year != "" || qq.Sort != "")
 }
 
 // groupCap 是「整批拉回来按片合并」的条数上限。
@@ -269,6 +275,8 @@ func (qq query) browseOpts(limit, page int, noFolders bool) store.BrowseOpts {
 		Source:    qq.Src,
 		Quality:   qq.Qual,
 		MinRating: store.ParseMinRating(qq.Min),
+		Year:      qq.Year,
+		Sort:      qq.Sort,
 		Limit:     limit,
 		Page:      page,
 		NoFolders: noFolders,
@@ -278,19 +286,23 @@ func (qq query) browseOpts(limit, page int, noFolders bool) store.BrowseOpts {
 // fetchPage 按当前上下文取一页条目，列表页和条目页共用同一套排序和合并规则。
 func (s *Server) fetchPage(qq query) (listResult, error) {
 	if qq.searching() {
-		raw, err := s.Store.SearchCount(qq.Q)
+		opts := store.SearchOpts{Q: qq.Q, Year: qq.Year, Sort: qq.Sort}
+		raw, err := s.Store.SearchCountWith(opts)
 		if err != nil {
 			return listResult{}, err
 		}
 		if raw > 0 && raw <= groupCap {
-			all, err := s.Store.SearchPage(qq.Q, 0, groupCap)
+			all, err := s.Store.SearchPageWith(store.SearchOpts{Q: qq.Q, Year: qq.Year, Sort: qq.Sort, Limit: groupCap})
 			if err != nil {
 				return listResult{}, err
 			}
 			items, total := store.GroupPage(all, qq.Page, pageSize)
 			return listResult{Items: items, Total: total, RawTotal: raw, Grouped: true}, nil
 		}
-		items, err := s.Store.SearchPage(qq.Q, (qq.Page-1)*pageSize, pageSize)
+		items, err := s.Store.SearchPageWith(store.SearchOpts{
+			Q: qq.Q, Year: qq.Year, Sort: qq.Sort,
+			Offset: (qq.Page - 1) * pageSize, Limit: pageSize,
+		})
 		if err != nil {
 			return listResult{}, err
 		}
@@ -382,6 +394,8 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		"Src":        qq.Src,
 		"Min":        qq.Min,
 		"Qual":       qq.Qual,
+		"Year":       qq.Year,
+		"Sort":       qq.Sort,
 		"Page":       qq.Page,
 		"Pages":      pages,
 		"Total":      total,
@@ -411,7 +425,7 @@ type crumb struct {
 	URL  string
 }
 
-func browseURL(cat, dir, src, min, qual, q string, page int) string {
+func browseURL(cat, dir, src, min, qual, q, year, sort string, page int) string {
 	v := url.Values{}
 	if q != "" {
 		v.Set("q", q)
@@ -433,6 +447,12 @@ func browseURL(cat, dir, src, min, qual, q string, page int) string {
 	if min != "" {
 		v.Set("min", min)
 	}
+	if year != "" {
+		v.Set("year", year)
+	}
+	if sort != "" {
+		v.Set("sort", sort)
+	}
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
 	}
@@ -444,7 +464,7 @@ func browseURL(cat, dir, src, min, qual, q string, page int) string {
 }
 
 // itemURL 保留列表上下文，条目页才能给出「返回」和「上一条/下一条」。
-func itemURL(id int64, cat, dir, src, min, qual, q string, page int) string {
+func itemURL(id int64, cat, dir, src, min, qual, q, year, sort string, page int) string {
 	v := url.Values{}
 	v.Set("id", strconv.FormatInt(id, 10))
 	if q != "" {
@@ -464,6 +484,12 @@ func itemURL(id int64, cat, dir, src, min, qual, q string, page int) string {
 	}
 	if qual != "" {
 		v.Set("qual", qual)
+	}
+	if year != "" {
+		v.Set("year", year)
+	}
+	if sort != "" {
+		v.Set("sort", sort)
 	}
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
@@ -580,7 +606,7 @@ func takeItems(n int, items any) any {
 func dirCrumbs(qq query) []crumb {
 	out := []crumb{{Name: "首页", URL: "/"}}
 	if qq.Cat != "" {
-		out = append(out, crumb{Name: store.CategoryLabel(qq.Cat), URL: browseURL(qq.Cat, "", qq.Src, qq.Min, qq.Qual, "", 1)})
+		out = append(out, crumb{Name: store.CategoryLabel(qq.Cat), URL: browseURL(qq.Cat, "", qq.Src, qq.Min, qq.Qual, "", qq.Year, qq.Sort, 1)})
 	}
 	prefix := ""
 	for _, part := range strings.Split(strings.Trim(store.NormalizePath(qq.Dir), "/"), "/") {
@@ -592,7 +618,7 @@ func dirCrumbs(qq query) []crumb {
 		} else {
 			prefix += "/" + part
 		}
-		out = append(out, crumb{Name: part, URL: browseURL(qq.Cat, prefix, qq.Src, qq.Min, qq.Qual, "", 1)})
+		out = append(out, crumb{Name: part, URL: browseURL(qq.Cat, prefix, qq.Src, qq.Min, qq.Qual, "", qq.Year, qq.Sort, 1)})
 	}
 	return out
 }

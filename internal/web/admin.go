@@ -133,7 +133,7 @@ func (s *Server) itemView(r *http.Request, it store.Item, admin bool) (map[strin
 	if admin {
 		back = "/admin"
 	} else if qq.searching() || qq.browsing() {
-		back = browseURL(qq.Cat, qq.Dir, qq.Src, qq.Min, qq.Qual, qq.Q, qq.Page)
+		back = browseURL(qq.Cat, qq.Dir, qq.Src, qq.Min, qq.Qual, qq.Q, qq.Year, qq.Sort, qq.Page)
 	}
 
 	var prev, next *store.Item

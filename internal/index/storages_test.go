@@ -71,3 +71,21 @@ func TestParseStoragesSQLEscapedQuotes(t *testing.T) {
 		t.Fatalf("%+v", shares)
 	}
 }
+
+func TestYearOKRejectsTypos(t *testing.T) {
+	for _, ok := range []string{"1896", "1993", "2019", "2026"} {
+		if !yearOK(ok) {
+			t.Fatalf("%s should be a year", ok)
+		}
+	}
+	// 社区索引里的笔误和别的 4 位数字不能当年份，否则会顶到「年份最新」最前面。
+	for _, bad := range []string{"2925", "2926", "2150", "1879", "20x4", "201", "20245", ""} {
+		if yearOK(bad) {
+			t.Fatalf("%q should be rejected", bad)
+		}
+	}
+	it, ok := parseLine("daily", "./每日更新/电视剧/美剧/不完美的女人#不完美的女人#1#7.0#https://x/p.jpg#2926#美国#剧情")
+	if !ok || it.Year != "" {
+		t.Fatalf("typo year should be dropped, got %+v", it)
+	}
+}

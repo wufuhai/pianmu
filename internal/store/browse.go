@@ -24,10 +24,110 @@ type BrowseOpts struct {
 	Source    string
 	Quality   string
 	MinRating float64
-	Page      int
-	Limit     int
+	// Year 年份筛选：4 位年份（2024）或年代键（2020s/2010s/2000s/1990s/older）。
+	Year string
+	// Sort 排序：留空按阿里云优先 + 评分，"year" 按年份倒序。
+	Sort  string
+	Page  int
+	Limit int
 	// NoFolders 跳过子目录统计。整批拉条目去合并时不需要，省一次两万行的扫描。
 	NoFolders bool
+}
+
+// yearRanges 是年代筛选键对应的闭区间。年份只在社区索引里以 4 位数字出现，
+// 所以 CAST 空串得 0，天然被这些区间排除。
+var yearRanges = map[string][2]int{
+	"2020s": {2020, 2029},
+	"2010s": {2010, 2019},
+	"2000s": {2000, 2009},
+	"1990s": {1990, 1999},
+	"older": {1880, 1989},
+}
+
+func allDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// NormalizeYear 只放行认得的年份键，认不出就当没筛，避免任意字符串拼进 SQL。
+func NormalizeYear(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if allDigits(s) && len(s) == 4 {
+		return s
+	}
+	if _, ok := yearRanges[s]; ok {
+		return s
+	}
+	return ""
+}
+
+// NormalizeSort 目前只认「年份倒序」，其余一律回到默认排序。
+func NormalizeSort(s string) string {
+	if strings.EqualFold(strings.TrimSpace(s), "year") {
+		return "year"
+	}
+	return ""
+}
+
+// YearLabel 把年份筛选键显示成人话。
+func YearLabel(s string) string {
+	s = NormalizeYear(s)
+	switch s {
+	case "":
+		return "不限年份"
+	case "older":
+		return "1989 年及更早"
+	}
+	if r, ok := yearRanges[s]; ok {
+		return strconv.Itoa(r[0]) + " 年代"
+	}
+	return s + " 年"
+}
+
+// SortLabel 把排序键显示成人话。
+func SortLabel(s string) string {
+	if NormalizeSort(s) == "year" {
+		return "年份最新"
+	}
+	return "评分优先"
+}
+
+func yearWhere(year string) (string, []any) {
+	y := NormalizeYear(year)
+	if y == "" {
+		return "", nil
+	}
+	if r, ok := yearRanges[y]; ok {
+		return "CAST(COALESCE(year, '') AS INTEGER) BETWEEN ? AND ?", []any{r[0], r[1]}
+	}
+	n, err := strconv.Atoi(y)
+	if err != nil {
+		return "", nil
+	}
+	return "CAST(COALESCE(year, '') AS INTEGER) = ?", []any{n}
+}
+
+const ratingOrder = `CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
+         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC`
+
+// yearOrder 把没有年份的条目沉到最后，其余按年份倒序，同年再按来源和评分。
+const yearOrder = `CASE WHEN COALESCE(year, '') = '' THEN 1 ELSE 0 END,
+         CAST(COALESCE(year, '') AS INTEGER) DESC,
+         CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
+         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC`
+
+func orderBy(sort string) string {
+	if NormalizeSort(sort) == "year" {
+		return "ORDER BY " + yearOrder
+	}
+	return "ORDER BY " + ratingOrder
 }
 
 // QualityLabel 把画质筛选值显示成人话。
@@ -233,8 +333,7 @@ func (s *Store) Browse(opts BrowseOpts) (folders []Folder, items []Item, total i
 SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
 FROM items
 WHERE `+where+`
-ORDER BY CASE WHEN COALESCE(source, 'aliyun') = 'aliyun' THEN 0 ELSE 1 END,
-         CASE WHEN CAST(rating AS REAL) BETWEEN 0 AND 10 THEN CAST(rating AS REAL) ELSE 0 END DESC
+`+orderBy(opts.Sort)+`
 LIMIT ? OFFSET ?`, append(args, opts.Limit, offset)...)
 	if err != nil {
 		return nil, nil, 0, err
@@ -260,6 +359,10 @@ func browseWhere(opts BrowseOpts) (string, []any) {
 	}
 	if pat, ok := qualityPatterns[strings.ToLower(opts.Quality)]; ok {
 		parts = append(parts, pat)
+	}
+	if yw, ya := yearWhere(opts.Year); yw != "" {
+		parts = append(parts, yw)
+		args = append(args, ya...)
 	}
 	if dir := strings.TrimSpace(opts.Dir); dir != "" && dir != "/" {
 		p := strings.Trim(NormalizePath(dir), "/")

@@ -28,7 +28,7 @@
     {{if .Q.Q}}{{$back = printf "搜索「%s」" .Q.Q}}{{else if .Q.Cat}}{{$back = categoryLabel .Q.Cat}}{{else}}{{$back = "首页"}}{{end}}
 
     <p class="meta" style="margin-top:1rem">
-      <a class="back" href="{{browseURL .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+      <a class="back" href="{{browseURL .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Year .Q.Sort .Q.Page}}">
         <span aria-hidden="true">←</span> 返回{{$back}}
       </a>
     </p>
@@ -157,7 +157,7 @@
     {{if or .Prev .Next}}
     <nav class="siblings" aria-label="上一条下一条">
       {{if .Prev}}
-        <a class="sib" id="sib-prev" href="{{itemURL .Prev.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+        <a class="sib" id="sib-prev" href="{{itemURL .Prev.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Year .Q.Sort .Q.Page}}">
           <span class="lab">← 上一条</span>
           <span class="t">{{.Prev.Title}}</span>
         </a>
@@ -165,7 +165,7 @@
         <span class="sib empty-sib"><span class="lab">← 上一条</span><span class="t">没有了</span></span>
       {{end}}
       {{if .Next}}
-        <a class="sib next" id="sib-next" href="{{itemURL .Next.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Page}}">
+        <a class="sib next" id="sib-next" href="{{itemURL .Next.ID .Q.Cat .Q.Dir .Q.Src .Q.Min .Q.Qual .Q.Q .Q.Year .Q.Sort .Q.Page}}">
           <span class="lab">下一条 →</span>
           <span class="t">{{.Next.Title}}</span>
         </a>

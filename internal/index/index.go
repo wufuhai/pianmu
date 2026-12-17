@@ -256,14 +256,18 @@ func parseLine(category, line string) (store.Item, bool) {
 	return it, it.Path != ""
 }
 
+// yearOK 只认像样的年份。社区索引里 parts[5] 偶尔是笔误（2925、2926）或别的 4 位数字，
+// 不设上限的话它们会永远排在「年份最新」最前面。
 func yearOK(s string) bool {
 	if len(s) != 4 {
 		return false
 	}
+	n := 0
 	for i := 0; i < 4; i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return false
 		}
+		n = n*10 + int(s[i]-'0')
 	}
-	return true
+	return n >= 1880 && n <= time.Now().Year()+1
 }

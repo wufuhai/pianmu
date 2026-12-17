@@ -26,14 +26,57 @@ func TestTemplatesParse(t *testing.T) {
 }
 
 func TestBrowseURLSearchAndFilters(t *testing.T) {
-	if got := browseURL("movie", "/电影", "aliyun", "8", "4k", "", 2); got != "/?cat=movie&dir=%2F%E7%94%B5%E5%BD%B1&min=8&page=2&qual=4k" {
+	if got := browseURL("movie", "/电影", "aliyun", "8", "4k", "", "", "", 2); got != "/?cat=movie&dir=%2F%E7%94%B5%E5%BD%B1&min=8&page=2&qual=4k" {
 		t.Fatalf("browse %s", got)
 	}
-	if got := browseURL("", "", "", "", "", "霸王别姬", 3); got != "/?page=3&q=%E9%9C%B8%E7%8E%8B%E5%88%AB%E5%A7%AC" {
+	if got := browseURL("", "", "", "", "", "霸王别姬", "", "", 3); got != "/?page=3&q=%E9%9C%B8%E7%8E%8B%E5%88%AB%E5%A7%AC" {
 		t.Fatalf("search %s", got)
 	}
-	if got := browseURL("movie", "", "", "", "", "", 1); got != "/?cat=movie&src=all" {
+	if got := browseURL("movie", "", "", "", "", "", "", "", 1); got != "/?cat=movie&src=all" {
 		t.Fatalf("all sources %s", got)
+	}
+	if got := browseURL("", "", "", "", "", "", "2024", "year", 1); got != "/?sort=year&src=all&year=2024" {
+		t.Fatalf("year sort %s", got)
+	}
+	if got := browseURL("video", "", "aliyun", "", "", "", "2020s", "", 2); got != "/?cat=video&page=2&year=2020s" {
+		t.Fatalf("decade %s", got)
+	}
+}
+
+func TestListPagesRenderWithYearAndSort(t *testing.T) {
+	_, srv, id := seedExcludeItem(t)
+	h := srv.Handler()
+	for _, target := range []string{
+		"/?cat=movie",
+		"/?cat=movie&year=2024&sort=year",
+		"/?year=2020s",
+		"/?sort=year",
+		"/?q=%E6%9F%90%E9%83%A8&year=2024&sort=year",
+		"/item?id=" + strconv.FormatInt(id, 10) + "&year=2024&sort=year",
+	} {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787"+target, nil)
+		req.RemoteAddr = "127.0.0.1:9"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s code=%d body=%s", target, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestParseQueryNormalizesYearAndSort(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/?year=20x4&sort=nope", nil)
+	qq := parseQuery(r)
+	if qq.Year != "" || qq.Sort != "" {
+		t.Fatalf("bad year/sort should be dropped: %+v", qq)
+	}
+	if qq.browsing() {
+		t.Fatal("invalid year alone should not enter browse mode")
+	}
+	r = httptest.NewRequest(http.MethodGet, "/?year=2024&sort=year", nil)
+	qq = parseQuery(r)
+	if qq.Year != "2024" || qq.Sort != "year" || !qq.browsing() {
+		t.Fatalf("year/sort not parsed: %+v", qq)
 	}
 }
 

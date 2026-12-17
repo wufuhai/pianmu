@@ -618,3 +618,66 @@ func TestSameTitle(t *testing.T) {
 		t.Fatalf("same=%+v err=%v", same, err)
 	}
 }
+
+func TestYearFilterAndSort(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.ReplaceAll([]Item{
+		{Category: "movie", Path: "./电影/老片.mkv", Title: "老片", Rating: "9.6", Source: "aliyun", Year: "1988"},
+		{Category: "movie", Path: "./电影/新片.mkv", Title: "新片", Rating: "7.0", Source: "aliyun", Year: "2024"},
+		{Category: "movie", Path: "./电影/中间.mkv", Title: "中间", Rating: "8.0", Source: "aliyun", Year: "2016"},
+		{Category: "movie", Path: "./电影/没年份.mkv", Title: "没年份", Rating: "9.9", Source: "aliyun"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, items, total, err := st.Browse(BrowseOpts{Category: "movie", Year: "2024", Page: 1, Limit: 20})
+	if err != nil || total != 1 || len(items) != 1 || items[0].Title != "新片" {
+		t.Fatalf("exact year total=%d items=%+v err=%v", total, items, err)
+	}
+
+	_, items, total, err = st.Browse(BrowseOpts{Category: "movie", Year: "2010s", Page: 1, Limit: 20})
+	if err != nil || total != 1 || items[0].Title != "中间" {
+		t.Fatalf("decade total=%d items=%+v err=%v", total, items, err)
+	}
+
+	_, items, total, err = st.Browse(BrowseOpts{Category: "movie", Year: "older", Page: 1, Limit: 20})
+	if err != nil || total != 1 || items[0].Title != "老片" {
+		t.Fatalf("older total=%d items=%+v err=%v", total, items, err)
+	}
+
+	// 年份倒序：没有年份的沉底，同年再按评分。
+	_, items, total, err = st.Browse(BrowseOpts{Category: "movie", Sort: "year", Page: 1, Limit: 20})
+	if err != nil || total != 4 {
+		t.Fatalf("sort total=%d err=%v", total, err)
+	}
+	want := []string{"新片", "中间", "老片", "没年份"}
+	for i, w := range want {
+		if items[i].Title != w {
+			t.Fatalf("sort order %+v", items)
+		}
+	}
+
+	// 认不出的年份键一律当没筛，不能拼进 SQL。
+	if NormalizeYear("20x4") != "" || NormalizeYear("2024 ") != "2024" || NormalizeYear("2020S") != "2020s" {
+		t.Fatal("normalize year")
+	}
+	if NormalizeSort("YEAR") != "year" || NormalizeSort("rating") != "" {
+		t.Fatal("normalize sort")
+	}
+	if YearLabel("2020s") != "2020 年代" || YearLabel("older") != "1989 年及更早" || YearLabel("2024") != "2024 年" {
+		t.Fatal("year label")
+	}
+
+	n, err := st.SearchCountWith(SearchOpts{Q: "片", Year: "2024"})
+	if err != nil || n != 1 {
+		t.Fatalf("search year count=%d err=%v", n, err)
+	}
+	got, err := st.SearchPageWith(SearchOpts{Q: "片", Sort: "year", Limit: 10})
+	if err != nil || len(got) != 2 || got[0].Title != "新片" {
+		t.Fatalf("search year sort %+v err=%v", got, err)
+	}
+}

@@ -77,6 +77,9 @@ CREATE TABLE IF NOT EXISTS shares (
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_source ON items(source)`); err != nil {
 		return err
 	}
+	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_year ON items(year)`); err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_items_cat_src ON items(category, source)`); err != nil {
 		return err
 	}
@@ -160,6 +163,69 @@ const MaxFetch = 20000
 func searchWhere(q string) (string, []any) {
 	like := "%" + q + "%"
 	return "(title LIKE ? OR path LIKE ?)", []any{like, like}
+}
+
+// SearchOpts 是带年份筛选和排序的搜索上下文，Search / SearchPage 的带参数版本。
+type SearchOpts struct {
+	Q      string
+	Year   string
+	Sort   string
+	Offset int
+	Limit  int
+}
+
+func (s *Store) searchWhereOpts(o SearchOpts) (string, []any, error) {
+	q := strings.TrimSpace(o.Q)
+	where, args := searchWhere(q)
+	if yw, ya := yearWhere(o.Year); yw != "" {
+		where += " AND " + yw
+		args = append(args, ya...)
+	}
+	where, args, err := s.withExclude(where, args)
+	return where, args, err
+}
+
+// SearchCountWith 返回带年份筛选的命中总数。
+func (s *Store) SearchCountWith(o SearchOpts) (int, error) {
+	if strings.TrimSpace(o.Q) == "" {
+		return 0, nil
+	}
+	where, args, err := s.searchWhereOpts(o)
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	err = s.db.QueryRow(`SELECT COUNT(*) FROM items WHERE `+where, args...).Scan(&n)
+	return n, err
+}
+
+// SearchPageWith 按与 Search 相同的规则取一页，但允许按年份筛选和排序。
+func (s *Store) SearchPageWith(o SearchOpts) ([]Item, error) {
+	if strings.TrimSpace(o.Q) == "" {
+		return []Item{}, nil
+	}
+	limit := o.Limit
+	if limit <= 0 || limit > MaxFetch {
+		limit = 50
+	}
+	offset := o.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	where, args, err := s.searchWhereOpts(o)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.Query(`
+SELECT id, category, path, title, douban_id, rating, poster, COALESCE(source, 'aliyun'), COALESCE(year, '')
+FROM items
+WHERE `+where+`
+`+orderBy(o.Sort)+`
+LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	if err != nil {
+		return nil, err
+	}
+	return scanItems(rows)
 }
 
 func (s *Store) Search(q string, limit int) ([]Item, error) {
